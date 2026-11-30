@@ -21,13 +21,13 @@
             user-select: none;
         }
 
-        /* Responsive Fixed Header Columns (Z-index adjusted to prevent overlapping) */
+        /* 固定列のスタイルとZ-index制御（縦横スクロール時の重なり防止） */
         .sticky-col-idx { position: sticky; left: 0px; z-index: 30; width: 34px; min-width: 34px; }
         .sticky-col-name { position: sticky; left: 34px; z-index: 30; width: 105px; min-width: 105px; }
         .sticky-col-team { position: sticky; left: 139px; z-index: 30; width: 30px; min-width: 30px; }
         .sticky-col-role { position: sticky; left: 169px; z-index: 30; width: 84px; min-width: 84px; }
 
-        /* Thead sticky cells need higher z-index than column sticky cells */
+        /* ヘッダー固定セルはデータ列の固定セルより前面に配置 */
         thead th.sticky-col-idx,
         thead th.sticky-col-name,
         thead th.sticky-col-team,
@@ -62,7 +62,7 @@
 <body class="text-slate-800 antialiased min-h-screen flex flex-col">
     <div id="app" v-cloak class="flex-1 flex flex-col min-h-screen" @click="closeDropdowns" @mouseup="stopPaint" @touchend="stopPaint">
         
-        <!-- Toast Notification -->
+        <!-- トースト通知 -->
         <transition name="fade">
             <div v-if="notificationMessage" class="fixed top-4 right-4 left-4 sm:left-auto sm:w-96 z-[9999] bg-slate-900/95 text-white px-4 py-3 rounded-xl shadow-2xl text-xs sm:text-sm font-semibold flex items-center justify-between border border-slate-700 backdrop-blur">
                 <div class="flex items-center space-x-2.5">
@@ -75,28 +75,28 @@
             </div>
         </transition>
 
-        <!-- Custom Confirmation Modal -->
+        <!-- カスタム確認・情報ダイアログ -->
         <transition name="fade">
             <div v-if="confirmDialog.show" class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm no-print">
-                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 max-w-sm w-full space-y-4" @click.stop>
-                    <div class="flex items-center space-x-3 text-indigo-600">
-                        <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center shrink-0">
+                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 max-w-md w-full space-y-4" @click.stop>
+                    <div class="flex items-start space-x-3 text-indigo-600">
+                        <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
                             <i :class="confirmDialog.icon || 'fa-solid fa-circle-question'" class="text-lg"></i>
                         </div>
-                        <div>
+                        <div class="min-w-0 flex-1">
                             <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">{{ confirmDialog.title }}</h3>
-                            <p class="text-xs text-slate-500 mt-0.5 whitespace-pre-line">{{ confirmDialog.message }}</p>
+                            <p class="text-xs text-slate-600 mt-1 whitespace-pre-line max-h-60 overflow-y-auto pr-1 leading-relaxed">{{ confirmDialog.message }}</p>
                         </div>
                     </div>
                     <div class="flex items-center justify-end space-x-2 pt-2 border-t border-slate-100">
-                        <button @click="confirmDialog.show = false" class="px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">キャンセル</button>
+                        <button v-if="confirmDialog.action !== 'info'" @click="confirmDialog.show = false" class="px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">キャンセル</button>
                         <button @click="executeConfirmAction" class="px-4 py-2 text-xs font-bold text-white rounded-xl shadow-md transition" :class="confirmDialog.confirmClass || 'bg-indigo-600 hover:bg-indigo-700'">{{ confirmDialog.confirmText || '実行' }}</button>
                     </div>
                 </div>
             </div>
         </transition>
 
-        <!-- Portal Tooltip -->
+        <!-- 年休残日数ツールチップ -->
         <transition name="fade">
             <div v-if="hoverTooltip.show && hoverTooltip.staff" :style="{ left: hoverTooltip.x + 'px', top: hoverTooltip.y + 'px' }" class="portal-tooltip fixed z-[9999] w-64 bg-slate-900 text-white text-xs rounded-xl shadow-2xl p-3 border border-slate-700 pointer-events-none no-print">
                 <div class="absolute -left-1.5 top-3.5 w-3 h-3 bg-slate-900 border-l border-t border-slate-700 transform -rotate-45"></div>
@@ -125,6 +125,7 @@
             </div>
         </transition>
 
+        <!-- ヘッダーナビゲーション -->
         <header class="bg-indigo-950 text-white shadow-md sticky top-0 z-50 no-print border-b border-indigo-900">
             <div class="max-w-[1700px] mx-auto px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex items-center space-x-2.5">
@@ -136,31 +137,32 @@
                             看護師勤務表作成
                             <span class="text-[10px] bg-indigo-800 text-indigo-200 px-1.5 py-0.5 rounded font-medium">Pro</span>
                         </h1>
-                        <p class="text-[10px] text-indigo-300 hidden sm:block">年休残日数管理・希望反映・ルールチェック・ドラッグ入力</p>
+                        <p class="text-[10px] text-indigo-300 hidden sm:block">年休残日数管理・希望反映・ルールチェック・過去勤務学習</p>
                     </div>
                 </div>
 
-                <nav class="flex items-center bg-indigo-900/80 p-1 rounded-xl border border-indigo-800/80 text-xs font-semibold max-w-full space-x-0.5 shadow-inner">
-                    <button @click="activeTab = 'main'" :class="activeTab === 'main' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center">
+                <!-- メインナビゲーション（ドロップダウンが隠れないよう flex-wrap を使用） -->
+                <nav class="flex flex-wrap items-center bg-indigo-900/80 p-1 rounded-xl border border-indigo-800/80 text-xs font-semibold max-w-full gap-0.5 shadow-inner">
+                    <button @click="activeTab = 'main'" :class="activeTab === 'main' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center shrink-0">
                         <i class="fa-solid fa-table-cells mr-1.5"></i>勤務表
                     </button>
-                    <button @click="activeTab = 'requests'" :class="activeTab === 'requests' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center">
+                    <button @click="activeTab = 'requests'" :class="activeTab === 'requests' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center shrink-0">
                         <i class="fa-solid fa-calendar-check mr-1.5"></i>希望入力
                     </button>
-                    <button @click="activeTab = 'dailyStaff'" :class="activeTab === 'dailyStaff' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center">
+                    <button @click="activeTab = 'dailyStaff'" :class="activeTab === 'dailyStaff' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center shrink-0">
                         <i class="fa-solid fa-list-check mr-1.5"></i>勤務者確認
                     </button>
-                    <button @click="activeTab = 'fiscalSummary'" :class="activeTab === 'fiscalSummary' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center">
+                    <button @click="activeTab = 'fiscalSummary'" :class="activeTab === 'fiscalSummary' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center shrink-0">
                         <i class="fa-solid fa-chart-column mr-1.5"></i>年度集計
                     </button>
 
-                    <!-- Settings Dropdown -->
-                    <div class="relative" @click.stop>
+                    <!-- 各種設定ドロップダウン -->
+                    <div class="relative shrink-0" @click.stop>
                         <button @click="toggleSettingsDropdown" :class="['autoGenConfig', 'staff', 'rules', 'settings'].includes(activeTab) ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center">
                             <i class="fa-solid fa-sliders mr-1.5"></i>各種設定 <i class="fa-solid fa-chevron-down text-[10px] ml-1 transition-transform" :class="{ 'rotate-180': isSettingsDropdownOpen }"></i>
                         </button>
                         <transition name="fade">
-                            <div v-if="isSettingsDropdownOpen" class="absolute left-0 mt-1.5 w-52 bg-slate-900 border border-indigo-700/80 rounded-xl shadow-2xl py-1 z-50 text-xs">
+                            <div v-if="isSettingsDropdownOpen" class="absolute left-0 mt-1.5 w-56 bg-slate-900 border border-indigo-700/80 rounded-xl shadow-2xl py-1 z-[100] text-xs">
                                 <button @click="selectTabFromMenu('staff')" :class="activeTab === 'staff' ? 'bg-indigo-700 text-white font-bold' : 'text-slate-200 hover:bg-indigo-950'" class="w-full text-left px-3.5 py-2 flex items-center transition">
                                     <i class="fa-solid fa-users w-4 mr-2 text-sky-400"></i>スタッフ設定
                                 </button>
@@ -171,25 +173,25 @@
                                     <i class="fa-solid fa-triangle-exclamation w-4 mr-2 text-rose-400"></i>勤務ルール
                                 </button>
                                 <button @click="selectTabFromMenu('autoGenConfig')" :class="activeTab === 'autoGenConfig' ? 'bg-indigo-700 text-white font-bold' : 'text-slate-200 hover:bg-indigo-950'" class="w-full text-left px-3.5 py-2 flex items-center transition">
-                                    <i class="fa-solid fa-brain w-4 mr-2 text-emerald-400"></i>自動生成設定
+                                    <i class="fa-solid fa-brain w-4 mr-2 text-emerald-400"></i>自動生成・学習設定
                                 </button>
                             </div>
                         </transition>
                     </div>
-                    <button @click="activeTab = 'help'" :class="activeTab === 'help' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center">
+                    <button @click="activeTab = 'help'" :class="activeTab === 'help' ? 'bg-indigo-600 text-white shadow' : 'text-indigo-200 hover:text-white'" class="px-3 py-1.5 rounded-lg transition flex items-center shrink-0">
                         <i class="fa-solid fa-circle-question mr-1.5"></i>ヘルプ
                     </button>
                 </nav>
 
+                <!-- 病棟選択・JSON入出力・リセット -->
                 <div class="flex items-center space-x-1.5 text-xs w-full sm:w-auto justify-between sm:justify-end pt-1.5 sm:pt-0">
                     <div class="flex items-center bg-indigo-900 border border-indigo-700 rounded-lg px-2.5 py-1">
                         <span class="text-indigo-300 mr-1.5 text-[11px]"><i class="fa-solid fa-hospital"></i> 病棟:</span>
                         <input type="text" v-model="currentRoomId" @change="onRoomChanged" class="bg-transparent text-white font-bold w-16 sm:w-20 outline-none text-xs" placeholder="A病棟">
                     </div>
                     <div class="flex items-center space-x-1">
-                        <button @click="manualSave" class="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg font-bold transition flex items-center shadow-sm text-xs"><i class="fa-solid fa-cloud-arrow-up mr-1"></i>クラウド</button>
-                        <button @click="exportData" class="px-2 py-1 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 rounded-lg text-xs transition flex items-center"><i class="fa-solid fa-download mr-1"></i>保存</button>
-                        <label class="px-2 py-1 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 rounded-lg text-xs transition flex items-center cursor-pointer"><i class="fa-solid fa-upload mr-1"></i>読込<input type="file" @change="importData" accept=".json" class="hidden"></label>
+                        <button @click="exportData" class="px-2.5 py-1 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 rounded-lg text-xs transition flex items-center"><i class="fa-solid fa-download mr-1"></i>保存</button>
+                        <label class="px-2.5 py-1 bg-indigo-800 hover:bg-indigo-700 text-indigo-100 rounded-lg text-xs transition flex items-center cursor-pointer"><i class="fa-solid fa-upload mr-1"></i>読込<input type="file" @change="importData" accept=".json" class="hidden"></label>
                         <button @click="resetToDefaultData" class="px-2 py-1 bg-rose-900/80 hover:bg-rose-800 text-rose-200 rounded-lg text-xs transition flex items-center" title="ブラウザの保存データをリセット"><i class="fa-solid fa-rotate-left"></i></button>
                     </div>
                 </div>
@@ -215,7 +217,10 @@
                             </button>
                             <button @click="syncRequestsToRoster" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center"><i class="fa-solid fa-wand-magic-sparkles mr-1 text-xs"></i>希望反映</button>
                             <button @click="autoGenerateSchedule" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center" title="ガイドラインと設定に基づき自動作成"><i class="fa-solid fa-brain mr-1 text-xs"></i>自動生成</button>
-                            <button @click="activeTab = 'autoGenConfig'" class="px-2 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition flex items-center" title="自動生成の詳細条件を設定"><i class="fa-solid fa-sliders"></i></button>
+                            <button @click="learnCurrentMonth" :class="isCurrentMonthLearned ? 'bg-violet-700 hover:bg-violet-800 text-white ring-2 ring-violet-300' : 'bg-violet-600 hover:bg-violet-700 text-white'" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow-sm transition flex items-center" title="完成した今月の勤務表の傾向を次回の自動生成用に学習します">
+                                <i class="fa-solid fa-graduation-cap mr-1 text-xs"></i>{{ isCurrentMonthLearned ? '学習済(更新)' : 'この月を学習' }}
+                            </button>
+                            <button @click="activeTab = 'autoGenConfig'" class="px-2 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 rounded-lg text-xs font-bold transition flex items-center" title="自動生成・学習設定を開く"><i class="fa-solid fa-sliders"></i></button>
                             <button @click="printRoster" class="hidden sm:flex px-2.5 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg text-xs font-bold shadow-sm transition items-center"><i class="fa-solid fa-print mr-1 text-xs"></i>印刷</button>
                             <button @click="askClearRoster" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-lg text-xs font-bold transition border border-rose-300 flex items-center"><i class="fa-solid fa-trash-can mr-1"></i>勤務全消去</button>
                         </div>
@@ -224,7 +229,7 @@
                     <div class="flex items-center space-x-1.5 bg-slate-50 p-1.5 rounded-xl border border-slate-200 overflow-x-auto touch-pan-x max-w-full">
                         <span class="text-xs font-bold text-slate-500 mr-1 shrink-0 flex items-center"><i class="fa-solid fa-stamp text-indigo-500 mr-1"></i>スタンプ:</span>
                         
-                        <!-- Stamp Page Controls -->
+                        <!-- スタンプページ切替 -->
                         <div class="flex items-center bg-white rounded border border-slate-300 mr-1 overflow-hidden shrink-0">
                             <button @click="stampPage = Math.max(0, stampPage - 1)" :disabled="stampPage === 0" class="px-1.5 py-1 hover:bg-slate-100 disabled:opacity-30 text-slate-600 transition"><i class="fa-solid fa-caret-left"></i></button>
                             <span class="text-[10px] font-bold px-1.5 text-slate-600">{{ stampPage + 1 }} / {{ maxStampPage + 1 }}</span>
@@ -236,7 +241,7 @@
                         <button @click="selectSymbol('＜＞')" :class="selectedSymbol === '＜＞' ? 'ring-2 ring-indigo-600 scale-105 font-black bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-800 border border-indigo-300'" class="px-3 py-1.5 rounded-lg text-xs font-bold transition shrink-0 flex items-center ml-1"><i class="fa-solid fa-moon mr-1"></i>＜＞ 入り・明け</button>
                         <button @click="selectSymbol('')" :class="selectedSymbol === '' ? 'ring-2 ring-indigo-600 bg-slate-800 text-white' : 'bg-slate-200 text-slate-600'" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 ml-1">消去</button>
                         
-                        <!-- Drag Paint Mode Toggle -->
+                        <!-- なぞりモード切替 -->
                         <button @click="isPaintModeEnabled = !isPaintModeEnabled" :class="isPaintModeEnabled ? 'bg-amber-500 text-white ring-2 ring-amber-300 shadow font-black' : 'bg-slate-200 text-slate-600 hover:bg-slate-300'" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 flex items-center ml-1" title="ONにするとドラッグで連続入力可能">
                             <i class="fa-solid fa-paintbrush mr-1"></i>なぞり: {{ isPaintModeEnabled ? 'ON' : 'OFF' }}
                         </button>
@@ -244,7 +249,7 @@
                     </div>
                 </div>
 
-                <!-- Floating Draggable Stamp Box -->
+                <!-- フローティングスタンプパレット -->
                 <div v-if="showFloatingStamp" :style="{ left: floatingPos.x + 'px', top: floatingPos.y + 'px' }" class="fixed z-[60] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-indigo-200 p-2.5 w-64 select-none touch-none no-print">
                     <div @mousedown="startDrag" @touchstart="startDrag" class="bg-indigo-950 text-white px-2.5 py-1.5 rounded-xl cursor-move flex items-center justify-between text-xs font-bold mb-2 shadow-inner">
                         <div class="flex items-center space-x-1.5"><i class="fa-solid fa-grip-vertical text-indigo-400"></i><span>スタンプ</span></div>
@@ -267,6 +272,7 @@
                     </div>
                 </div>
 
+                <!-- 勤務表テーブル本体 -->
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 flex-1 flex flex-col print-full min-h-0">
                     <div class="overflow-auto flex-1 relative touch-pan-x touch-pan-y" style="max-height: calc(100vh - 220px);">
                         <table class="w-full border-separate border-spacing-0 text-center text-xs">
@@ -369,8 +375,8 @@
                         <table class="w-full border-separate border-spacing-0 text-center text-xs">
                             <thead>
                                 <tr class="bg-slate-200 text-slate-700 font-bold">
-                                    <th class="sticky top-0 sticky-col-name z-30 bg-slate-200 border-b border-r border-slate-300 p-1.5 text-left">氏名</th>
-                                    <th class="sticky top-0 sticky-col-team z-30 bg-slate-200 border-b border-r border-slate-300 p-1 text-center">●</th>
+                                    <th class="sticky top-0 sticky-col-name z-30 bg-slate-200 border-b border-r border-slate-300 p-1.5 text-left" style="left: 0px;">氏名</th>
+                                    <th class="sticky top-0 sticky-col-team z-30 bg-slate-200 border-b border-r border-slate-300 p-1 text-center" style="left: 105px;">●</th>
                                     <th v-for="d in daysInMonth" :key="'rq-h-'+d.dateStr" :class="[d.isCurrentMonth?'bg-slate-200':'bg-slate-100 text-slate-400 opacity-60', d.dayOfWeek===0||d.isHoliday?'!text-rose-600 !bg-rose-100':(d.dayOfWeek===6?'!text-sky-600 !bg-sky-100':'')]" class="sticky top-0 z-20 border-b border-r border-slate-300 p-1 min-w-[32px]">
                                         <div class="text-[9px]">{{ d.monthNum }}/{{ d.dayNum }}</div><div class="font-bold">{{ d.dayName }}</div>
                                     </th>
@@ -379,8 +385,8 @@
                             </thead>
                             <tbody class="divide-y divide-slate-200 bg-white">
                                 <tr v-for="staff in staffList" :key="'rq-s-'+staff.id" class="hover:bg-slate-50">
-                                    <td class="sticky-col-name bg-white border-b border-r border-slate-200 p-1 font-bold text-slate-800 text-left truncate">{{ staff.name }}</td>
-                                    <td class="sticky-col-team bg-white border-b border-r border-slate-200 p-0.5 text-center align-middle"><span class="w-3.5 h-3.5 rounded-full inline-block border border-black/10" :style="{ backgroundColor: getTeamColor(staff.teamName).dot }"></span></td>
+                                    <td class="sticky-col-name bg-white border-b border-r border-slate-200 p-1 font-bold text-slate-800 text-left truncate" style="left: 0px;">{{ staff.name }}</td>
+                                    <td class="sticky-col-team bg-white border-b border-r border-slate-200 p-0.5 text-center align-middle" style="left: 105px;"><span class="w-3.5 h-3.5 rounded-full inline-block border border-black/10" :style="{ backgroundColor: getTeamColor(staff.teamName).dot }"></span></td>
                                     <td v-for="d in daysInMonth" :key="'rq-c-'+staff.id+'-'+d.dateStr" @click="requestCellClicked(staff.id, d.dateStr)" @dblclick="requestCellDblClicked(staff.id, d.dateStr)" :class="d.isCurrentMonth ? 'cursor-pointer hover:bg-amber-50 active:bg-amber-100' : 'bg-slate-100/50 opacity-60'" class="p-0.5 border-b border-r border-slate-200 text-center min-w-[32px] h-[34px] align-middle">
                                         <div v-if="getRequestSymbol(staff.id, d.dateStr)" :style="getRequestSymbolStyle(getRequestSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm relative z-10">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
                                     </td>
@@ -593,15 +599,15 @@
                 </div>
             </div>
 
-            <!-- ================= TAB: AUTO-GENERATION CONFIG ================= -->
+            <!-- ================= TAB: AUTO-GENERATION & LEARNING CONFIG ================= -->
             <div v-show="activeTab === 'autoGenConfig'" class="flex-1 flex flex-col space-y-3 overflow-auto pb-8 touch-pan-y">
                 <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
                     <div>
                         <div class="flex items-center space-x-2">
                             <span class="bg-indigo-600 text-white text-xs font-extrabold px-2.5 py-1 rounded-lg shadow-sm"><i class="fa-solid fa-brain mr-1"></i>AI・数理アシスト設定</span>
-                            <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">自動生成ルール＆日本看護協会ガイドライン設定</h2>
+                            <h2 class="font-extrabold text-slate-800 text-sm sm:text-base">自動生成ルール＆過去勤務表の学習設定</h2>
                         </div>
-                        <p class="text-xs text-slate-500 mt-1">日本看護協会「看護職の夜勤・交代制勤務に関するガイドライン」の11基準と、病棟の日別必要人数・公平性ルールを設定します。</p>
+                        <p class="text-xs text-slate-500 mt-1">日本看護協会「看護職の夜勤・交代制勤務に関するガイドライン」の基準、必要人数、および過去データの学習反映を設定します。</p>
                     </div>
                     <div class="flex items-center space-x-2">
                         <button @click="applyJnaStandardPreset" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-xl text-xs transition flex items-center">
@@ -610,6 +616,105 @@
                         <button @click="autoGenerateSchedule(); activeTab = 'main'" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center">
                             <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>この条件で今すぐ自動生成
                         </button>
+                    </div>
+                </div>
+
+                <!-- 過去勤務表の学習・次回反映設定 -->
+                <div class="bg-white p-4 rounded-xl shadow-sm border-2 border-violet-200 space-y-3 shrink-0">
+                    <div class="border-b border-violet-100 pb-2.5 flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex items-center space-x-2">
+                            <h3 class="font-extrabold text-violet-950 text-sm flex items-center">
+                                <i class="fa-solid fa-graduation-cap text-violet-600 mr-2"></i>過去勤務表の学習・次回反映設定
+                            </h3>
+                            <span class="text-[10px] px-2 py-0.5 rounded-full font-bold border" :class="learnedMonthsCount > 0 ? 'bg-violet-100 text-violet-800 border-violet-300' : 'bg-slate-100 text-slate-500 border-slate-200'">
+                                学習済み: {{ learnedMonthsCount }}ヶ月分
+                            </span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button @click="learnCurrentMonth" class="px-3 py-1.5 bg-violet-600 hover:bg-violet-700 text-white font-bold rounded-lg text-xs shadow-sm transition flex items-center">
+                                <i class="fa-solid fa-plus-circle mr-1"></i>{{ currentYear }}年{{ currentMonth }}月を今すぐ学習
+                            </button>
+                            <button v-if="learnedMonthsCount > 0" @click="askClearLearningData" class="px-2.5 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-lg text-xs transition flex items-center">
+                                <i class="fa-solid fa-trash-can mr-1"></i>学習リセット
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-3 text-xs">
+                        <!-- マスタースイッチ＆効き具合 -->
+                        <div class="p-3 rounded-xl border space-y-3 transition" :class="autoGenConfig.useLearningData ? 'bg-violet-50/70 border-violet-300' : 'bg-slate-50 border-slate-200'">
+                            <label class="flex items-start justify-between gap-2 cursor-pointer">
+                                <div>
+                                    <span class="font-extrabold text-sm block" :class="autoGenConfig.useLearningData ? 'text-violet-950' : 'text-slate-600'">
+                                        学習結果を自動生成に反映する
+                                    </span>
+                                    <span class="text-[11px] text-slate-500 block mt-0.5">
+                                        OFFにすると過去の学習傾向を使わず、純粋なルールのみで生成します。
+                                    </span>
+                                </div>
+                                <input type="checkbox" v-model="autoGenConfig.useLearningData" @change="autoSave" class="w-5 h-5 accent-violet-600 rounded mt-0.5 shrink-0 cursor-pointer">
+                            </label>
+
+                            <div class="pt-2 border-t border-violet-200/70 flex items-center justify-between" :class="{ 'opacity-40 pointer-events-none': !autoGenConfig.useLearningData }">
+                                <span class="font-bold text-slate-700">学習の効き具合（重み）:</span>
+                                <div class="inline-flex rounded-lg border border-violet-300 overflow-hidden bg-white">
+                                    <button @click="autoGenConfig.learningWeight = 'weak'; autoSave()" :class="autoGenConfig.learningWeight === 'weak' ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-violet-50'" class="px-2.5 py-1 font-bold transition">弱</button>
+                                    <button @click="autoGenConfig.learningWeight = 'medium'; autoSave()" :class="autoGenConfig.learningWeight === 'medium' ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-violet-50'" class="px-2.5 py-1 font-bold border-x border-violet-200 transition">中</button>
+                                    <button @click="autoGenConfig.learningWeight = 'strong'; autoSave()" :class="autoGenConfig.learningWeight === 'strong' ? 'bg-violet-600 text-white' : 'text-slate-600 hover:bg-violet-50'" class="px-2.5 py-1 font-bold transition">強</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 反映項目の個別選択 -->
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2" :class="{ 'opacity-45 pointer-events-none': !autoGenConfig.useLearningData }">
+                            <div class="font-bold text-slate-700 text-[11px] uppercase tracking-wider">反映する学習項目</div>
+                            <label class="flex items-start justify-between gap-2 cursor-pointer p-1.5 rounded-lg hover:bg-white transition">
+                                <div>
+                                    <span class="font-bold text-slate-800 block">① 夜勤ペアの実績・相性</span>
+                                    <span class="text-[10px] text-slate-500">過去に一緒に夜勤（＜）を組んだ実績が多いペアを優先</span>
+                                </div>
+                                <input type="checkbox" v-model="autoGenConfig.learnNightPairs" @change="autoSave" class="w-4 h-4 accent-violet-600 rounded mt-0.5 shrink-0 cursor-pointer">
+                            </label>
+                            <label class="flex items-start justify-between gap-2 cursor-pointer p-1.5 rounded-lg hover:bg-white transition">
+                                <div>
+                                    <span class="font-bold text-slate-800 block">② 月をまたいだ公平性補正</span>
+                                    <span class="text-[10px] text-slate-500">過去月で夜勤が多かった人や土休連が少なかった人を翌月で調整</span>
+                                </div>
+                                <input type="checkbox" v-model="autoGenConfig.learnCrossMonthFairness" @change="autoSave" class="w-4 h-4 accent-violet-600 rounded mt-0.5 shrink-0 cursor-pointer">
+                            </label>
+                            <label class="flex items-start justify-between gap-2 cursor-pointer p-1.5 rounded-lg hover:bg-white transition">
+                                <div>
+                                    <span class="font-bold text-slate-800 block">③ シフト並び・曜日傾向</span>
+                                    <span class="text-[10px] text-slate-500">病棟でよく使うシフト遷移やスタッフの曜日傾向を加味</span>
+                                </div>
+                                <input type="checkbox" v-model="autoGenConfig.learnShiftPatterns" @change="autoSave" class="w-4 h-4 accent-violet-600 rounded mt-0.5 shrink-0 cursor-pointer">
+                            </label>
+                        </div>
+
+                        <!-- 学習済み月一覧 -->
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex flex-col justify-between space-y-2">
+                            <div>
+                                <div class="font-bold text-slate-700 text-[11px] mb-1.5 flex items-center justify-between">
+                                    <span>学習済みの勤務表一覧</span>
+                                    <span class="text-[10px] text-slate-400 font-normal">※JSON保存に含まれます</span>
+                                </div>
+                                <div v-if="learnedMonthsCount === 0" class="text-[11px] text-slate-400 bg-white border border-dashed border-slate-300 rounded-lg p-3 text-center">
+                                    まだ学習データがありません。<br>勤務表を完成させたら「この月を学習」を押してください。
+                                </div>
+                                <div v-else class="flex flex-wrap gap-1.5 max-h-28 overflow-y-auto pr-1">
+                                    <span v-for="ym in learningData.learnedMonths" :key="'lm-'+ym" class="inline-flex items-center bg-white border border-violet-200 text-violet-900 px-2 py-1 rounded-lg text-[11px] font-bold shadow-sm">
+                                        <i class="fa-solid fa-calendar-check text-violet-500 mr-1 text-[10px]"></i>
+                                        {{ ym.replace('-', '年') }}月
+                                        <button @click="removeLearnedMonth(ym)" class="ml-1.5 text-slate-400 hover:text-rose-600 transition" title="この月の学習データを削除">
+                                            <i class="fa-solid fa-xmark"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="text-[10px] text-slate-500 pt-1.5 border-t border-slate-200/80">
+                                <i class="fa-solid fa-circle-info text-violet-500 mr-1"></i>人数厳守・NGペア・連勤上限などの絶対ルールは常に学習より優先されます。
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -624,7 +729,6 @@
                         </div>
 
                         <div class="space-y-2.5 text-xs">
-                            <!-- 基準1 & 基準10: 勤務間隔と正循環 -->
                             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-start justify-between gap-2">
                                 <div>
                                     <div class="font-bold text-slate-800 flex items-center">
@@ -636,7 +740,6 @@
                                 <input type="checkbox" v-model="autoGenConfig.enforceForwardRotation" @change="autoSave" class="w-4 h-4 accent-indigo-600 rounded mt-1 shrink-0 cursor-pointer">
                             </div>
 
-                            <!-- 基準3 & 基準4: 夜勤回数と連続夜勤制限 -->
                             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <div class="font-bold text-slate-800 flex items-center">
@@ -655,7 +758,6 @@
                                 </div>
                             </div>
 
-                            <!-- 基準5: 連続勤務日数 -->
                             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between gap-2">
                                 <div>
                                     <div class="font-bold text-slate-800 flex items-center">
@@ -670,7 +772,6 @@
                                 </div>
                             </div>
 
-                            <!-- 基準8: 夜勤後の休息確保 -->
                             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 space-y-2">
                                 <div class="font-bold text-slate-800 flex items-center">
                                     <span class="bg-indigo-900 text-white text-[10px] px-1.5 py-0.5 rounded mr-1.5">基準8</span>
@@ -687,7 +788,6 @@
                                 </div>
                             </div>
 
-                            <!-- 基準9: 週末の連続休日 -->
                             <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 flex items-start justify-between gap-2">
                                 <div>
                                     <div class="font-bold text-slate-800 flex items-center">
@@ -703,7 +803,6 @@
 
                     <!-- Section 2: 日別必要人数・公休数・役職ルール -->
                     <div class="space-y-3 flex flex-col">
-                        <!-- 日別・曜日別の必要配置人数 -->
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
                             <div class="border-b border-slate-100 pb-2 flex items-center justify-between">
                                 <h3 class="font-bold text-slate-800 text-sm flex items-center">
@@ -746,7 +845,6 @@
                             </div>
                         </div>
 
-                        <!-- 月間公休数・役職別ルール・チームバランス -->
                         <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3 flex-1">
                             <div class="border-b border-slate-100 pb-2 flex items-center justify-between">
                                 <h3 class="font-bold text-slate-800 text-sm flex items-center">
@@ -755,7 +853,6 @@
                                 <span class="text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded font-bold border border-emerald-200">基準日: {{ cycleStartDate }}</span>
                             </div>
 
-                            <!-- 4週8休・週2日目安・祝日分離の説明および設定 -->
                             <div class="p-3 bg-emerald-50/60 rounded-xl border border-emerald-200 space-y-2 text-xs">
                                 <div class="flex items-center justify-between">
                                     <div>
@@ -778,7 +875,6 @@
                                 </div>
                             </div>
 
-                            <!-- 公休の間隔制限 & 祝日勤務の振替設定 -->
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
                                 <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 space-y-1.5">
                                     <div class="flex items-center justify-between">
@@ -984,18 +1080,16 @@
 
             <!-- ================= TAB 8: HELP ================= -->
             <div v-show="activeTab === 'help'" class="flex-1 max-w-5xl mx-auto w-full space-y-4 pb-8 overflow-auto touch-pan-y">
-                <!-- Welcome Banner -->
                 <div class="bg-gradient-to-r from-indigo-900 via-indigo-800 to-slate-900 text-white p-5 sm:p-6 rounded-2xl shadow-md shrink-0">
                     <div class="flex items-center space-x-3 mb-2">
                         <div class="bg-white/10 p-2.5 rounded-xl"><i class="fa-solid fa-book-open-reader text-xl text-indigo-300"></i></div>
                         <div>
                             <h2 class="font-extrabold text-base sm:text-lg">はじめての方へ：看護師勤務表作成アプリ 使い方ガイド</h2>
-                            <p class="text-xs text-indigo-200 mt-0.5">初期設定から月々のシフト自動作成・微調整・出力までの流れを分かりやすく解説します。</p>
+                            <p class="text-xs text-indigo-200 mt-0.5">初期設定から月々のシフト自動作成・微調整・学習・出力までの流れを分かりやすく解説します。</p>
                         </div>
                     </div>
                 </div>
 
-                <!-- 5-Step Workflow Guide -->
                 <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-4 shrink-0">
                     <h3 class="font-extrabold text-slate-800 text-sm sm:text-base flex items-center border-b border-slate-100 pb-2.5">
                         <i class="fa-solid fa-shoe-prints text-indigo-600 mr-2"></i>基本の5ステップ（毎月の勤務表ができるまで）
@@ -1014,7 +1108,7 @@
                             <div>
                                 <span class="bg-indigo-600 text-white font-black px-2 py-0.5 rounded text-[10px]">STEP 2</span>
                                 <h4 class="font-bold text-slate-800 text-sm mt-2 mb-1">ルール・人数設定</h4>
-                                <p class="text-slate-600 leading-relaxed">「<b>勤務設定</b>」「<b>勤務ルール</b>」「<b>自動生成設定</b>」で4週基準日・禁止ペア・曜日別必要人数を設定します。</p>
+                                <p class="text-slate-600 leading-relaxed">「<b>勤務設定</b>」「<b>勤務ルール</b>」「<b>自動生成・学習設定</b>」で4週基準日・禁止ペア・曜日別必要人数を設定します。</p>
                             </div>
                             <button @click="activeTab = 'autoGenConfig'" class="mt-3 w-full py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg font-bold transition">自動生成設定を開く</button>
                         </div>
@@ -1032,25 +1126,23 @@
                             <div>
                                 <span class="bg-emerald-600 text-white font-black px-2 py-0.5 rounded text-[10px]">STEP 4</span>
                                 <h4 class="font-bold text-slate-800 text-sm mt-2 mb-1">自動生成＆手直し</h4>
-                                <p class="text-slate-600 leading-relaxed">「<b>自動生成</b>」ボタンでシフトを作成！その後スタンプ機能で微調整し、「<b>ルールチェック</b>」で確認します。</p>
+                                <p class="text-slate-600 leading-relaxed">「<b>自動生成</b>」でシフトを作成！微調整し、「<b>ルールチェック</b>」で確認します。</p>
                             </div>
                             <button @click="activeTab = 'main'" class="mt-3 w-full py-1.5 bg-white hover:bg-emerald-50 text-emerald-800 border border-emerald-300 rounded-lg font-bold transition">勤務表を開く</button>
                         </div>
 
                         <div class="bg-slate-50 p-3.5 rounded-xl border border-slate-200 flex flex-col justify-between">
                             <div>
-                                <span class="bg-slate-700 text-white font-black px-2 py-0.5 rounded text-[10px]">STEP 5</span>
-                                <h4 class="font-bold text-slate-800 text-sm mt-2 mb-1">確認・印刷・保存</h4>
-                                <p class="text-slate-600 leading-relaxed">「<b>勤務者確認</b>」で日別のメンバーをチェックし、印刷やJSONバックアップ保存を行います。</p>
+                                <span class="bg-violet-600 text-white font-black px-2 py-0.5 rounded text-[10px]">STEP 5</span>
+                                <h4 class="font-bold text-slate-800 text-sm mt-2 mb-1">学習・印刷・保存</h4>
+                                <p class="text-slate-600 leading-relaxed">完成したら「<b>この月を学習</b>」を押して次回へ反映。印刷やJSONバックアップ保存を行います。</p>
                             </div>
                             <button @click="activeTab = 'dailyStaff'" class="mt-3 w-full py-1.5 bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 rounded-lg font-bold transition">勤務者確認を開く</button>
                         </div>
                     </div>
                 </div>
 
-                <!-- Detailed Feature Explanations -->
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4 shrink-0">
-                    <!-- Operation & Stamp Tips -->
                     <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
                         <h3 class="font-extrabold text-slate-800 text-sm flex items-center border-b border-slate-100 pb-2">
                             <i class="fa-solid fa-stamp text-indigo-600 mr-2"></i>勤務表の入力・スタンプ操作のコツ
@@ -1073,13 +1165,12 @@
                                 <span>勤務表の左側の「<b>氏名</b>」にマウスカーソルを合わせると、4月1日時点の年休から前月末までの消化数を引いた<b>残日数</b>がポップアップ表示されます。</span>
                             </li>
                             <li class="flex items-start">
-                                <span class="bg-rose-100 text-rose-800 font-bold px-1.5 py-0.5 rounded mr-2 shrink-0">希望との照合</span>
-                                <span>希望入力されたマスには右上に小さく「希:休」等のバッジがつきます。希望と異なる勤務が入った場合は<b>赤く点滅</b>して知らせます（「休」希望に対しては ○・年・◎ のどれを入れてもOKになります）。</span>
+                                <span class="bg-violet-100 text-violet-800 font-bold px-1.5 py-0.5 rounded mr-2 shrink-0">学習機能</span>
+                                <span>確定した勤務表で「<b>この月を学習</b>」を押すと、夜勤ペアの実績・月またぎの公平性・シフトの並び傾向を記憶します。次回反映のON/OFFや強さは「自動生成・学習設定」から変更できます。</span>
                             </li>
                         </ul>
                     </div>
 
-                    <!-- Settings & Rules Explanation -->
                     <div class="bg-white p-4 sm:p-5 rounded-2xl shadow-sm border border-slate-200 space-y-3">
                         <h3 class="font-extrabold text-slate-800 text-sm flex items-center border-b border-slate-100 pb-2">
                             <i class="fa-solid fa-sliders text-emerald-600 mr-2"></i>「各種設定」メニューの役割
@@ -1099,19 +1190,18 @@
                             </li>
                             <li class="flex items-start">
                                 <span class="bg-emerald-100 text-emerald-900 font-bold px-2 py-0.5 rounded mr-2 shrink-0">4. 自動生成設定</span>
-                                <span>ガイドラインに準拠した基準、曜日別の必要人数、<b>4週8休制</b>、<b>祝日出勤の振替</b>、夜勤数や連休数の<b>公平化プロトコル</b>を細かく設定できます。</span>
+                                <span><b>過去勤務表の学習反映ON/OFF</b>、ガイドライン基準、曜日別の必要人数、<b>4週8休制</b>、<b>祝日出勤の振替</b>、公平化プロトコルを設定できます。</span>
                             </li>
                         </ul>
                     </div>
                 </div>
 
-                <!-- Data Save & Backup Box -->
                 <div class="bg-indigo-50/70 p-4 rounded-2xl border border-indigo-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-indigo-950 shrink-0">
                     <div class="space-y-1">
                         <div class="font-extrabold flex items-center text-sm"><i class="fa-solid fa-floppy-disk text-indigo-600 mr-2"></i>データの自動保存とローカルJSON連携について</div>
                         <p class="text-indigo-800 leading-relaxed">
-                            入力した内容はブラウザ内に<b>自動保存（クラウド）</b>されます。右上の「病棟」欄を変更すると複数病棟を管理できます。<br>
-                            また、同じフォルダに <code>roster_data.json</code> を配置してローカルサーバー(VSCode Live Server等)で開くと、起動時に自動で読み込みを案内します。直接開いている場合はブロックされるため右上の「<b>読込</b>」から手動で開いてください。
+                            入力した内容や学習データはブラウザ内に<b>自動保存</b>されます。右上の「病棟」欄を変更すると複数病棟を管理できます。<br>
+                            また、同じフォルダに <code>roster_data.json</code> を配置してローカルサーバー(VSCode Live Server等)で開くと、起動時に自動で読み込みを案内します。直接開いている場合は右上の「<b>読込</b>」から手動で開いてください。
                         </p>
                     </div>
                 </div>
@@ -1127,7 +1217,7 @@
                 const activeTab = ref('main');
                 const isSettingsDropdownOpen = ref(false);
                 const notificationMessage = ref('');
-                const currentRoomId = ref(''); // 初期値空欄
+                const currentRoomId = ref('');
                 
                 const now = new Date();
                 const currentYear = ref(now.getFullYear());
@@ -1151,7 +1241,7 @@
                     blue: { dot: '#3b82f6', name: 'ブルー' },
                     green: { dot: '#10b981', name: 'グリーン' },
                     orange: { dot: '#f59e0b', name: 'オレンジ' },
-                    none: { dot: '#cbd5e1', name: 'なし' } // なし追加
+                    none: { dot: '#cbd5e1', name: 'なし' }
                 });
 
                 const defaultSymbols = [
@@ -1214,6 +1304,11 @@
                 const rules = reactive(JSON.parse(JSON.stringify(defaultRules)));
 
                 const defaultAutoGenConfig = {
+                    useLearningData: true,
+                    learningWeight: 'medium',
+                    learnNightPairs: true,
+                    learnCrossMonthFairness: true,
+                    learnShiftPatterns: true,
                     enforceForwardRotation: true,
                     defaultMaxNightCount: 5,
                     forbidConsecutiveNightBlocks: true,
@@ -1238,8 +1333,26 @@
                 };
                 const autoGenConfig = reactive(JSON.parse(JSON.stringify(defaultAutoGenConfig)));
 
+                // 学習データ（月別スナップショット方式で二重カウント防止・個別削除対応）
+                const defaultLearningData = {
+                    learnedMonths: [],
+                    monthlySnapshots: {}
+                };
+                const learningData = reactive(JSON.parse(JSON.stringify(defaultLearningData)));
+
+                const currentYmKey = computed(() => `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}`);
+                const learnedMonthsCount = computed(() => learningData.learnedMonths.length);
+                const isCurrentMonthLearned = computed(() => learningData.learnedMonths.includes(currentYmKey.value));
+
                 const applyJnaStandardPreset = () => {
-                    Object.assign(autoGenConfig, JSON.parse(JSON.stringify(defaultAutoGenConfig)));
+                    const keepLearningOpts = {
+                        useLearningData: autoGenConfig.useLearningData,
+                        learningWeight: autoGenConfig.learningWeight,
+                        learnNightPairs: autoGenConfig.learnNightPairs,
+                        learnCrossMonthFairness: autoGenConfig.learnCrossMonthFairness,
+                        learnShiftPatterns: autoGenConfig.learnShiftPatterns
+                    };
+                    Object.assign(autoGenConfig, JSON.parse(JSON.stringify(defaultAutoGenConfig)), keepLearningOpts);
                     rules.maxConsecutiveWorkDays = 5;
                     autoSave();
                     showToast('日本看護協会ガイドライン推奨基準をセットしました');
@@ -1261,7 +1374,7 @@
                 const closeDropdowns = () => isSettingsDropdownOpen.value = false;
                 const showToast = (msg) => { 
                     notificationMessage.value = msg; 
-                    setTimeout(() => { if (notificationMessage.value === msg) notificationMessage.value = ''; }, 3200); 
+                    setTimeout(() => { if (notificationMessage.value === msg) notificationMessage.value = ''; }, 3500); 
                 };
 
                 const getJapaneseHoliday = (y, m, d, dow) => {
@@ -1487,92 +1600,386 @@
                 
                 const askClearRoster = () => { confirmDialog.title = '勤務表の全消去（当月のみ）'; confirmDialog.message = `${currentYear.value}年${currentMonth.value}月の勤務シフトのみを全消去します（前月・翌月は消去されません）。\nよろしいですか？`; confirmDialog.action = 'roster'; confirmDialog.icon = 'fa-solid fa-triangle-exclamation'; confirmDialog.confirmText = '全消去を実行'; confirmDialog.confirmClass = 'bg-rose-600 hover:bg-rose-700'; confirmDialog.show = true; };
                 const askClearRequests = () => { confirmDialog.title = '希望入力の全消去（当月のみ）'; confirmDialog.message = `${currentYear.value}年${currentMonth.value}月の希望入力のみを全消去します（前月・翌月は消去されません）。\nよろしいですか？`; confirmDialog.action = 'req'; confirmDialog.icon = 'fa-solid fa-triangle-exclamation'; confirmDialog.confirmText = '全消去を実行'; confirmDialog.confirmClass = 'bg-rose-600 hover:bg-rose-700'; confirmDialog.show = true; };
+                const askClearLearningData = () => { confirmDialog.title = '学習データのリセット'; confirmDialog.message = `これまで学習した ${learningData.learnedMonths.length}ヶ月分の傾向データ（夜勤ペア・月またぎ実績・シフト並び）をすべて消去します。\n勤務表本体のデータは消えません。よろしいですか？`; confirmDialog.action = 'clear_learning'; confirmDialog.icon = 'fa-solid fa-graduation-cap'; confirmDialog.confirmText = '学習データをリセット'; confirmDialog.confirmClass = 'bg-rose-600 hover:bg-rose-700'; confirmDialog.show = true; };
                 const askLoadLocalJson = (data) => { confirmDialog.title = 'ローカルデータ読込'; confirmDialog.message = `同じフォルダに ${data.roomId || '保存'} のバックアップ(roster_data.json)が見つかりました。\n現在のブラウザデータを上書きして読み込みますか？`; confirmDialog.action = 'load_local'; confirmDialog.tempData = data; confirmDialog.icon = 'fa-solid fa-cloud-arrow-down'; confirmDialog.confirmText = '読み込む'; confirmDialog.confirmClass = 'bg-emerald-600 hover:bg-emerald-700'; confirmDialog.show = true; };
+                const showInfoDialog = (title, message, isWarning = false) => {
+                    confirmDialog.title = title;
+                    confirmDialog.message = message;
+                    confirmDialog.action = 'info';
+                    confirmDialog.icon = isWarning ? 'fa-solid fa-triangle-exclamation text-amber-600' : 'fa-solid fa-circle-info text-indigo-600';
+                    confirmDialog.confirmText = '確認しました';
+                    confirmDialog.confirmClass = isWarning ? 'bg-amber-600 hover:bg-amber-700' : 'bg-indigo-600 hover:bg-indigo-700';
+                    confirmDialog.show = true;
+                };
 
-                const executeConfirmAction = () => {
-                    if (confirmDialog.action === 'load_local' && confirmDialog.tempData) {
-                        applyLoadedData(confirmDialog.tempData);
-                        showToast('ローカルJSONを読み込みました');
-                        confirmDialog.show = false;
+                // ================= 過去勤務表の学習ロジック =================
+                const makePairKey = (id1, id2) => (id1 < id2 ? `${id1}|${id2}` : `${id2}|${id1}`);
+
+                const normalizeShiftForTransition = (code) => {
+                    if (!code) return '';
+                    const sym = getSymbolObj(code);
+                    if (!sym) return code;
+                    if (['off_pub', 'off_paid', 'off_hol', 'off_holiday'].includes(sym.category)) return 'OFF';
+                    if (['day', 'committee', 'training'].includes(sym.category)) return 'DAY';
+                    if (sym.category === 'mid') return 'MID';
+                    if (sym.category === 'night') return 'NIGHT';
+                    if (sym.category === 'post_night') return 'POST';
+                    return '';
+                };
+
+                const learnCurrentMonth = () => {
+                    const ym = currentYmKey.value;
+                    const curDays = daysInMonth.value.filter(d => d.isCurrentMonth);
+                    const activeNursingStaff = staffList.filter(s => s.role !== '補助者');
+
+                    let filledCells = 0;
+                    activeNursingStaff.forEach(s => {
+                        curDays.forEach(d => {
+                            if (rosterData[s.id]?.[d.dateStr]) filledCells++;
+                        });
+                    });
+
+                    if (filledCells === 0) {
+                        showToast(`${currentMonth.value}月の勤務が未入力のため学習できません`);
                         return;
                     }
-                    const ymPrefix = `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}-`;
-                    daysInMonth.value.filter(d => d.isCurrentMonth && d.dateStr.startsWith(ymPrefix)).forEach(d => staffList.forEach(s => {
-                        if (confirmDialog.action === 'roster' && rosterData[s.id]) delete rosterData[s.id][d.dateStr];
-                        if (confirmDialog.action === 'req' && requestData[s.id]) delete requestData[s.id][d.dateStr];
-                    }));
-                    autoSave(); confirmDialog.show = false; showToast(`${currentMonth.value}月分の全消去を実行しました`);
+
+                    const nightPairs = {};
+                    const staffStats = {};
+                    const transitions = {};
+
+                    // 1. 夜勤ペアの実績集計
+                    curDays.forEach(d => {
+                        const nightIds = activeNursingStaff
+                            .filter(s => rosterData[s.id]?.[d.dateStr] === '＜')
+                            .map(s => s.id);
+                        for (let i = 0; i < nightIds.length; i++) {
+                            for (let j = i + 1; j < nightIds.length; j++) {
+                                const pk = makePairKey(nightIds[i], nightIds[j]);
+                                nightPairs[pk] = (nightPairs[pk] || 0) + 1;
+                            }
+                        }
+                    });
+
+                    // 2. スタッフ別実績・曜日傾向・遷移パターン集計
+                    activeNursingStaff.forEach(s => {
+                        const consecStats = getConsecutiveHolidaysStats(s.id);
+                        const stat = {
+                            nights: 0,
+                            mids: 0,
+                            days: 0,
+                            tokyuren: consecStats.tokyuren,
+                            heikyuren: consecStats.heikyuren,
+                            weekdayNights: [0, 0, 0, 0, 0, 0, 0],
+                            weekdayOffs: [0, 0, 0, 0, 0, 0, 0]
+                        };
+
+                        let prevNorm = '';
+                        curDays.forEach(d => {
+                            const code = rosterData[s.id]?.[d.dateStr];
+                            const norm = normalizeShiftForTransition(code);
+                            if (norm === 'NIGHT') {
+                                stat.nights++;
+                                stat.weekdayNights[d.dayOfWeek]++;
+                            } else if (norm === 'MID') {
+                                stat.mids++;
+                            } else if (norm === 'DAY') {
+                                stat.days++;
+                            } else if (norm === 'OFF') {
+                                stat.weekdayOffs[d.dayOfWeek]++;
+                            }
+                            if (prevNorm && norm) {
+                                const tk = `${prevNorm}|${norm}`;
+                                transitions[tk] = (transitions[tk] || 0) + 1;
+                            }
+                            prevNorm = norm;
+                        });
+                        staffStats[s.id] = stat;
+                    });
+
+                    const isUpdate = learningData.learnedMonths.includes(ym);
+                    learningData.monthlySnapshots[ym] = {
+                        nightPairs,
+                        staffStats,
+                        transitions,
+                        learnedAt: new Date().toISOString()
+                    };
+                    if (!isUpdate) {
+                        learningData.learnedMonths.push(ym);
+                        learningData.learnedMonths.sort();
+                    }
+
+                    autoSave();
+                    const pairTotal = Object.values(nightPairs).reduce((a, b) => a + b, 0);
+                    showToast(`${currentYear.value}年${currentMonth.value}月の勤務表を${isUpdate ? '再学習（更新）' : '学習'}しました（夜勤ペア${pairTotal}件・全${learningData.learnedMonths.length}ヶ月蓄積）`);
+                };
+
+                const removeLearnedMonth = (ym) => {
+                    const idx = learningData.learnedMonths.indexOf(ym);
+                    if (idx > -1) learningData.learnedMonths.splice(idx, 1);
+                    delete learningData.monthlySnapshots[ym];
+                    autoSave();
+                    showToast(`${ym.replace('-', '年')}月の学習データを削除しました`);
+                };
+
+                // 自動生成時に参照する学習モデルの集計（対象月以外の学習月をベースに集計）
+                const buildLearningModel = (targetYm) => {
+                    const nightPairCounts = {};
+                    const staffTotals = {};
+                    const transitions = {};
+                    const priorMonthKeys = learningData.learnedMonths.filter(ym => ym !== targetYm);
+
+                    priorMonthKeys.forEach(ym => {
+                        const snap = learningData.monthlySnapshots[ym];
+                        if (!snap) return;
+
+                        Object.entries(snap.nightPairs || {}).forEach(([pk, cnt]) => {
+                            nightPairCounts[pk] = (nightPairCounts[pk] || 0) + cnt;
+                        });
+
+                        Object.entries(snap.transitions || {}).forEach(([tk, cnt]) => {
+                            transitions[tk] = (transitions[tk] || 0) + cnt;
+                        });
+
+                        Object.entries(snap.staffStats || {}).forEach(([sid, st]) => {
+                            if (!staffTotals[sid]) {
+                                staffTotals[sid] = {
+                                    months: 0,
+                                    nights: 0,
+                                    tokyuren: 0,
+                                    weekdayNights: [0, 0, 0, 0, 0, 0, 0],
+                                    weekdayOffs: [0, 0, 0, 0, 0, 0, 0]
+                                };
+                            }
+                            const acc = staffTotals[sid];
+                            acc.months++;
+                            acc.nights += (st.nights || 0);
+                            acc.tokyuren += (st.tokyuren || 0);
+                            for (let w = 0; w < 7; w++) {
+                                acc.weekdayNights[w] += (st.weekdayNights?.[w] || 0);
+                                acc.weekdayOffs[w] += (st.weekdayOffs?.[w] || 0);
+                            }
+                        });
+                    });
+
+                    const nightStaffVals = Object.entries(staffTotals)
+                        .filter(([sid]) => {
+                            const st = staffList.find(s => s.id === sid);
+                            return st && st.role !== '補助者' && st.canNight !== false && !(autoGenConfig.headNurseWeekdayOnly && st.role === '看護師長');
+                        })
+                        .map(([, v]) => v);
+
+                    const avgNightsPerMonth = nightStaffVals.length > 0
+                        ? nightStaffVals.reduce((sum, v) => sum + (v.nights / Math.max(1, v.months)), 0) / nightStaffVals.length
+                        : 0;
+                    const avgTokyurenPerMonth = nightStaffVals.length > 0
+                        ? nightStaffVals.reduce((sum, v) => sum + (v.tokyuren / Math.max(1, v.months)), 0) / nightStaffVals.length
+                        : 0;
+
+                    const weightMultiplier = autoGenConfig.learningWeight === 'weak' ? 0.5 : (autoGenConfig.learningWeight === 'strong' ? 1.8 : 1.0);
+
+                    return {
+                        hasData: priorMonthKeys.length > 0,
+                        monthCount: priorMonthKeys.length,
+                        weightMultiplier,
+                        nightPairCounts,
+                        staffTotals,
+                        transitions,
+                        avgNightsPerMonth,
+                        avgTokyurenPerMonth
+                    };
+                };
+
+                const getStorageKey = () => `smart_nurse_roster_pro_${(currentRoomId.value || 'default').trim()}`;
+
+                const applyLoadedData = (data) => {
+                    if (!data || typeof data !== 'object') return;
+                    if (data.roomId !== undefined) currentRoomId.value = data.roomId;
+                    if (data.cycleStartDate) cycleStartDate.value = data.cycleStartDate;
+
+                    if (Array.isArray(data.staffList)) {
+                        staffList.splice(0, staffList.length, ...data.staffList.map(s => ({
+                            initialLeaveDays: 20,
+                            canNight: true,
+                            canMid: true,
+                            maxNightPerMonth: 5,
+                            teamName: 'none',
+                            ...s
+                        })));
+                    }
+
+                    if (Array.isArray(data.symbols)) {
+                        const loadedSyms = data.symbols.map(s => ({ page: 0, ...s }));
+                        ['夏1', '夏2', '夏3', '夏4', '夏5'].forEach((code, idx) => {
+                            if (!loadedSyms.some(s => s.code === code)) {
+                                loadedSyms.push({
+                                    id: `s_sum${idx + 1}`,
+                                    code,
+                                    name: `夏休${idx + 1}`,
+                                    bg: '#ffedd5',
+                                    text: '#c2410c',
+                                    category: 'off_holiday',
+                                    page: 1
+                                });
+                            }
+                        });
+                        symbols.splice(0, symbols.length, ...loadedSyms);
+                    }
+
+                    Object.keys(rosterData).forEach(k => delete rosterData[k]);
+                    if (data.rosterData && typeof data.rosterData === 'object') {
+                        Object.assign(rosterData, data.rosterData);
+                    }
+
+                    Object.keys(requestData).forEach(k => delete requestData[k]);
+                    if (data.requestData && typeof data.requestData === 'object') {
+                        Object.assign(requestData, data.requestData);
+                    }
+
+                    if (data.rules && typeof data.rules === 'object') {
+                        Object.assign(rules, JSON.parse(JSON.stringify(defaultRules)), data.rules);
+                    }
+
+                    if (data.autoGenConfig && typeof data.autoGenConfig === 'object') {
+                        const merged = JSON.parse(JSON.stringify(defaultAutoGenConfig));
+                        Object.assign(merged, data.autoGenConfig);
+                        if (data.autoGenConfig.reqStaff) {
+                            merged.reqStaff = {
+                                weekday: { ...defaultAutoGenConfig.reqStaff.weekday, ...(data.autoGenConfig.reqStaff.weekday || {}) },
+                                saturday: { ...defaultAutoGenConfig.reqStaff.saturday, ...(data.autoGenConfig.reqStaff.saturday || {}) },
+                                holiday: { ...defaultAutoGenConfig.reqStaff.holiday, ...(data.autoGenConfig.reqStaff.holiday || {}) }
+                            };
+                        }
+                        Object.assign(autoGenConfig, merged);
+                    }
+
+                    learningData.learnedMonths.splice(0, learningData.learnedMonths.length);
+                    Object.keys(learningData.monthlySnapshots).forEach(k => delete learningData.monthlySnapshots[k]);
+                    if (data.learningData && typeof data.learningData === 'object') {
+                        if (Array.isArray(data.learningData.learnedMonths)) {
+                            learningData.learnedMonths.push(...data.learningData.learnedMonths);
+                        }
+                        if (data.learningData.monthlySnapshots && typeof data.learningData.monthlySnapshots === 'object') {
+                            Object.assign(learningData.monthlySnapshots, data.learningData.monthlySnapshots);
+                        }
+                    }
                 };
 
                 const autoSave = () => {
                     try {
-                        localStorage.setItem(`nurse_app_data_${currentRoomId.value}`, JSON.stringify({
-                            roomId: currentRoomId.value, staffList: [...staffList], symbols: [...symbols], rosterData: { ...rosterData }, requestData: { ...requestData }, rules: { ...rules }, autoGenConfig: { ...autoGenConfig }, cycleStartDate: cycleStartDate.value
-                        }));
-                    } catch(e) { console.error('Save error', e); }
+                        const payload = {
+                            roomId: currentRoomId.value,
+                            staffList,
+                            symbols,
+                            rosterData,
+                            requestData,
+                            rules,
+                            autoGenConfig,
+                            learningData,
+                            cycleStartDate: cycleStartDate.value
+                        };
+                        localStorage.setItem(getStorageKey(), JSON.stringify(payload));
+                    } catch (err) {
+                        console.error('AutoSave error:', err);
+                    }
                 };
-                const manualSave = () => { autoSave(); showToast('データをクラウド(ブラウザ)に保存しました'); };
+
+                const onRoomChanged = () => {
+                    try {
+                        const saved = localStorage.getItem(getStorageKey());
+                        if (saved) {
+                            applyLoadedData(JSON.parse(saved));
+                        }
+                    } catch (err) {
+                        console.error('Load error:', err);
+                    }
+                };
 
                 const resetToDefaultData = () => {
+                    confirmDialog.title = 'データのリセット';
+                    confirmDialog.message = `現在の病棟（${currentRoomId.value || 'デフォルト'}）の保存データおよび学習データを初期化します。\nよろしいですか？`;
+                    confirmDialog.action = 'reset';
+                    confirmDialog.icon = 'fa-solid fa-rotate-left';
+                    confirmDialog.confirmText = '初期化する';
+                    confirmDialog.confirmClass = 'bg-rose-600 hover:bg-rose-700';
+                    confirmDialog.show = true;
+                };
+
+                const tryLoadLocalJson = async () => {
+                    if (window.location.protocol === 'file:') return;
                     try {
-                        localStorage.removeItem(`nurse_app_data_${currentRoomId.value}`);
+                        const res = await fetch('./roster_data.json', { cache: 'no-store' });
+                        if (res.ok) {
+                            const data = await res.json();
+                            if (data && Array.isArray(data.staffList)) {
+                                askLoadLocalJson(data);
+                            }
+                        }
+                    } catch (err) {
+                        // ローカルJSONが存在しない場合はスキップ
+                    }
+                };
+
+                const executeConfirmAction = () => {
+                    if (confirmDialog.action === 'info') {
+                        confirmDialog.show = false;
+                        return;
+                    }
+                    if (confirmDialog.action === 'load_local' && confirmDialog.tempData) {
+                        applyLoadedData(confirmDialog.tempData);
+                        autoSave();
+                        confirmDialog.show = false;
+                        showToast('ローカルJSONデータを読み込みました');
+                        return;
+                    }
+                    if (confirmDialog.action === 'clear_learning') {
+                        learningData.learnedMonths.splice(0, learningData.learnedMonths.length);
+                        Object.keys(learningData.monthlySnapshots).forEach(k => delete learningData.monthlySnapshots[k]);
+                        autoSave();
+                        confirmDialog.show = false;
+                        showToast('学習データをすべてリセットしました');
+                        return;
+                    }
+                    if (confirmDialog.action === 'roster') {
+                        const curDates = daysInMonth.value.filter(d => d.isCurrentMonth).map(d => d.dateStr);
+                        staffList.forEach(s => {
+                            if (rosterData[s.id]) {
+                                curDates.forEach(ds => delete rosterData[s.id][ds]);
+                            }
+                        });
+                        autoSave();
+                        confirmDialog.show = false;
+                        showToast(`${currentMonth.value}月の勤務表を全消去しました`);
+                        return;
+                    }
+                    if (confirmDialog.action === 'req') {
+                        const curDates = daysInMonth.value.filter(d => d.isCurrentMonth).map(d => d.dateStr);
+                        staffList.forEach(s => {
+                            if (requestData[s.id]) {
+                                curDates.forEach(ds => delete requestData[s.id][ds]);
+                            }
+                        });
+                        autoSave();
+                        confirmDialog.show = false;
+                        showToast(`${currentMonth.value}月の希望入力を全消去しました`);
+                        return;
+                    }
+                    if (confirmDialog.action === 'reset') {
+                        try { localStorage.removeItem(getStorageKey()); } catch (e) {}
                         staffList.splice(0, staffList.length, ...JSON.parse(JSON.stringify(defaultStaffList)));
                         symbols.splice(0, symbols.length, ...JSON.parse(JSON.stringify(defaultSymbols)));
                         Object.keys(rosterData).forEach(k => delete rosterData[k]);
                         Object.keys(requestData).forEach(k => delete requestData[k]);
                         Object.assign(rules, JSON.parse(JSON.stringify(defaultRules)));
                         Object.assign(autoGenConfig, JSON.parse(JSON.stringify(defaultAutoGenConfig)));
+                        learningData.learnedMonths.splice(0, learningData.learnedMonths.length);
+                        Object.keys(learningData.monthlySnapshots).forEach(k => delete learningData.monthlySnapshots[k]);
                         cycleStartDate.value = '2026-09-01';
-                        stampPage.value = 0;
-                        showToast('データを初期状態に復旧しました');
-                    } catch(e) { console.error('Reset error', e); }
-                };
-
-                const applyLoadedData = (d) => {
-                    if (d.staffList) staffList.splice(0, staffList.length, ...d.staffList.map(st => ({ canNight: st.role !== '看護師長' && st.role !== '補助者', canMid: true, maxNightPerMonth: (st.role === '看護師長' || st.role === '補助者') ? 0 : 5, ...st })));
-                    if (d.symbols) {
-                        symbols.splice(0, symbols.length, ...d.symbols.map(s => ({ page: s.page !== undefined ? s.page : 0, ...s })));
-                        const hasSummer = symbols.some(s => s.code === '夏1');
-                        if (!hasSummer) defaultSymbols.filter(s => s.code.startsWith('夏')).forEach(s => symbols.push({...s}));
-                    }
-                    if (d.rosterData) { Object.keys(rosterData).forEach(k => delete rosterData[k]); Object.assign(rosterData, d.rosterData); }
-                    if (d.requestData) { Object.keys(requestData).forEach(k => delete requestData[k]); Object.assign(requestData, d.requestData); }
-                    if (d.rules) Object.assign(rules, d.rules);
-                    if (d.autoGenConfig) Object.assign(autoGenConfig, JSON.parse(JSON.stringify(defaultAutoGenConfig)), d.autoGenConfig);
-                    if (d.cycleStartDate) cycleStartDate.value = d.cycleStartDate;
-                };
-
-                const onRoomChanged = () => {
-                    try {
-                        const sv = localStorage.getItem(`nurse_app_data_${currentRoomId.value}`);
-                        if (sv) {
-                            applyLoadedData(JSON.parse(sv));
-                            showToast('データを読み込みました');
-                        } else {
-                            showToast('新規病棟に切り替えました');
-                        }
-                    } catch(e) { console.warn('Recovering from damaged data', e); resetToDefaultData(); }
-                };
-
-                const tryLoadLocalJson = async () => {
-                    if (window.location.protocol === 'file:') {
-                        console.warn('File protocol blocks auto-fetch of local JSON.');
-                        setTimeout(() => {
-                            if (!localStorage.getItem(`nurse_app_data_${currentRoomId.value}`)) {
-                                showToast('※ローカル起動のため自動読込がブロックされました。右上の「読込」ボタンからファイルを選んでください。');
-                            }
-                        }, 2000);
+                        confirmDialog.show = false;
+                        showToast('データを初期状態にリセットしました');
                         return;
                     }
-                    try {
-                        const res = await fetch('roster_data.json');
-                        if (res.ok) {
-                            const d = await res.json();
-                            askLoadLocalJson(d);
-                        }
-                    } catch(e) {
-                        console.log('No local roster_data.json found or cors blocked.');
-                    }
+                    confirmDialog.show = false;
                 };
 
                 const changeMonth = (delta) => {
@@ -1702,11 +2109,17 @@
 
                 const autoGenerateSchedule = () => {
                     const allDays = daysInMonth.value;
-                    const ymPrefix = `${currentYear.value}-${String(currentMonth.value).padStart(2, '0')}-`;
+                    const ymKey = currentYmKey.value;
+                    const ymPrefix = `${ymKey}-`;
                     const curDays = allDays.filter(d => d.isCurrentMonth && d.dateStr.startsWith(ymPrefix));
                     const curDateSet = new Set(curDays.map(d => d.dateStr));
                     const lockedCells = {};
                     const activeNursingStaff = staffList.filter(s => s.role !== '補助者');
+
+                    // 学習モデルの準備（ON かつ 過去データがある場合のみ適用）
+                    const lm = autoGenConfig.useLearningData ? buildLearningModel(ymKey) : { hasData: false, weightMultiplier: 0 };
+                    const useLearn = autoGenConfig.useLearningData && lm.hasData;
+                    const wMul = lm.weightMultiplier || 1.0;
 
                     const setShiftInCurrentMonth = (staffId, ds, code) => {
                         const st = staffList.find(s => s.id === staffId);
@@ -1774,11 +2187,63 @@
                     const getConsecutiveOffBlocksCount = (staffId) => getConsecutiveHolidaysStats(staffId).tokyuren + getConsecutiveHolidaysStats(staffId).heikyuren;
                     const getMonthTotalOffCount = (staffId) => curDays.filter(d => isOffShift(rosterData[staffId]?.[d.dateStr])).length;
 
+                    // 学習ベースの評価ヘルパー（小さいほど夜勤に選ばれやすいコスト関数）
+                    const getNightCandidateCost = (s, d, allIdx, currentNightStaff) => {
+                        let cost = getMonthNightCount(s.id) * 100;
+
+                        if (autoGenConfig.balanceNightTeams && currentNightStaff.length > 0) {
+                            const sameTeam = currentNightStaff.some(o => o.teamName === s.teamName);
+                            if (sameTeam) cost += 45;
+                        }
+
+                        cost -= Math.min(14, getDaysSinceLastNight(s.id, allIdx)) * 3;
+                        cost += getConsecWorkBefore(s.id, allIdx) * 4;
+
+                        if (useLearn) {
+                            const stLearn = lm.staffTotals[s.id];
+                            if (autoGenConfig.learnCrossMonthFairness && stLearn && stLearn.months > 0) {
+                                const avgUserNights = stLearn.nights / stLearn.months;
+                                const diff = avgUserNights - lm.avgNightsPerMonth;
+                                cost += diff * 35 * wMul;
+                            }
+                            if (autoGenConfig.learnNightPairs && currentNightStaff.length > 0) {
+                                let pairBonus = 0;
+                                currentNightStaff.forEach(o => {
+                                    const cnt = lm.nightPairCounts[makePairKey(s.id, o.id)] || 0;
+                                    pairBonus += Math.min(cnt, 10) * 6;
+                                });
+                                cost -= pairBonus * wMul;
+                            }
+                            if (autoGenConfig.learnShiftPatterns) {
+                                if (stLearn && stLearn.months > 0) {
+                                    const dowFreq = (stLearn.weekdayNights[d.dayOfWeek] || 0) / stLearn.months;
+                                    cost -= dowFreq * 12 * wMul;
+                                }
+                                const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
+                                const prevNorm = prevDs ? normalizeShiftForTransition(rosterData[s.id]?.[prevDs]) : '';
+                                if (prevNorm) {
+                                    const transCnt = lm.transitions[`${prevNorm}|NIGHT`] || 0;
+                                    cost -= Math.min(transCnt / Math.max(1, lm.monthCount), 15) * 1.5 * wMul;
+                                }
+                            }
+                        }
+                        return cost;
+                    };
+
                     if (autoGenConfig.ensureMonthlyWeekendOff) {
                         const weekendPairs = [];
                         for (let i = 0; i < curDays.length - 1; i++) { if (curDays[i].dayOfWeek === 6 && curDays[i + 1].dayOfWeek === 0) weekendPairs.push({ satIdx: i, sunIdx: i + 1, assignedCount: 0 }); }
                         if (weekendPairs.length > 0) {
-                            activeNursingStaff.filter(s => !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')).forEach((s) => {
+                            const weekendTargets = activeNursingStaff.filter(s => !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長'));
+                            if (useLearn && autoGenConfig.learnCrossMonthFairness) {
+                                weekendTargets.sort((a, b) => {
+                                    const la = lm.staffTotals[a.id]; const lb = lm.staffTotals[b.id];
+                                    const avgA = la && la.months > 0 ? la.tokyuren / la.months : lm.avgTokyurenPerMonth;
+                                    const avgB = lb && lb.months > 0 ? lb.tokyuren / lb.months : lm.avgTokyurenPerMonth;
+                                    return avgA - avgB;
+                                });
+                            }
+                            weekendTargets.forEach((s) => {
                                 const hasWeekendOff = weekendPairs.some(wp => isOffShift(rosterData[s.id]?.[curDays[wp.satIdx].dateStr]) && isOffShift(rosterData[s.id]?.[curDays[wp.sunIdx].dateStr]));
                                 if (!hasWeekendOff) {
                                     const availablePairs = weekendPairs.filter(wp => {
@@ -1798,6 +2263,7 @@
                         }
                     }
 
+                    // 夜勤（入り）配置
                     curDays.forEach((d, cIdx) => {
                         const ds = d.dateStr; const allIdx = firstCurIdx + cIdx;
                         const reqNight = getReqStaff(d).night;
@@ -1822,17 +2288,7 @@
                                 return true;
                             });
                             if (candidates.length === 0) break;
-                            candidates.sort((a, b) => {
-                                const countA = getMonthNightCount(a.id); const countB = getMonthNightCount(b.id);
-                                if (countA !== countB) return countA - countB;
-                                if (autoGenConfig.balanceNightTeams && currentNightStaff.length > 0) {
-                                    const aSameTeam = currentNightStaff.some(o => o.teamName === a.teamName) ? 1 : 0; const bSameTeam = currentNightStaff.some(o => o.teamName === b.teamName) ? 1 : 0;
-                                    if (aSameTeam !== bSameTeam) return aSameTeam - bSameTeam;
-                                }
-                                const gapA = getDaysSinceLastNight(a.id, allIdx); const gapB = getDaysSinceLastNight(b.id, allIdx);
-                                if (gapA !== gapB) return gapB - gapA;
-                                return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
-                            });
+                            candidates.sort((a, b) => getNightCandidateCost(a, d, allIdx, currentNightStaff) - getNightCandidateCost(b, d, allIdx, currentNightStaff));
                             const chosen = candidates[0];
                             setShiftInCurrentMonth(chosen.id, ds, '＜'); currentNightStaff.push(chosen);
                             if (cIdx + 1 < curDays.length) setShiftInCurrentMonth(chosen.id, curDays[cIdx + 1].dateStr, '＞');
@@ -1843,6 +2299,7 @@
                         }
                     });
 
+                    // 中勤・日勤・公休配置
                     curDays.forEach((d, cIdx) => {
                         const ds = d.dateStr; const allIdx = firstCurIdx + cIdx; const reqCfg = getReqStaff(d);
                         
@@ -1895,6 +2352,21 @@
                                 score += getMonthTotalOffCount(s.id) * 6;
                             }
                             score -= getDaysSinceLastPublicOff(s.id, allIdx) * 4;
+
+                            if (useLearn && autoGenConfig.learnShiftPatterns) {
+                                const stLearn = lm.staffTotals[s.id];
+                                if (stLearn && stLearn.months > 0) {
+                                    const dowOffAvg = (stLearn.weekdayOffs[d.dayOfWeek] || 0) / stLearn.months;
+                                    score -= dowOffAvg * 8 * wMul;
+                                }
+                                const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
+                                const prevNorm = prevDs ? normalizeShiftForTransition(rosterData[s.id]?.[prevDs]) : '';
+                                if (prevNorm) {
+                                    const dayTrans = (lm.transitions[`${prevNorm}|DAY`] || 0) / Math.max(1, lm.monthCount);
+                                    const offTrans = (lm.transitions[`${prevNorm}|OFF`] || 0) / Math.max(1, lm.monthCount);
+                                    score += Math.max(-15, Math.min(15, (dayTrans - offTrans) * 0.8)) * wMul;
+                                }
+                            }
                             return score;
                         };
                         unassigned.sort((a, b) => scoreWorkSuitability(b) - scoreWorkSuitability(a));
@@ -1916,13 +2388,149 @@
                         });
                     });
 
+                    // ================= 反復修正フェーズ（夜勤人数 → 土日祝人数の厳密化） =================
+                    const relaxedLog = new Set();
+                    const isWeekendOrHoliday = (d) => d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
+                    const countDayWork = (ds) => activeNursingStaff.filter(s => ['‥', '委', '研'].includes(rosterData[s.id]?.[ds])).length;
+
+                    const MAX_REPAIR_LOOPS = 6;
+                    for (let loop = 0; loop < MAX_REPAIR_LOOPS; loop++) {
+                        let changedInLoop = false;
+
+                        curDays.forEach((d, cIdx) => {
+                            const ds = d.dateStr;
+                            const allIdx = firstCurIdx + cIdx;
+                            const reqNight = getReqStaff(d).night;
+                            let currentNightStaff = activeNursingStaff.filter(s => rosterData[s.id]?.[ds] === '＜');
+
+                            while (currentNightStaff.length > reqNight) {
+                                const removable = currentNightStaff
+                                    .filter(s => !lockedCells[s.id][ds])
+                                    .sort((a, b) => getMonthNightCount(b.id) - getMonthNightCount(a.id));
+                                if (removable.length === 0) break;
+                                const target = removable[0];
+                                setShiftInCurrentMonth(target.id, ds, d.isHoliday ? '◎' : '○');
+                                if (cIdx + 1 < curDays.length) {
+                                    const nextDs = curDays[cIdx + 1].dateStr;
+                                    if (!lockedCells[target.id][nextDs] && rosterData[target.id]?.[nextDs] === '＞') {
+                                        setShiftInCurrentMonth(target.id, nextDs, curDays[cIdx + 1].isHoliday ? '◎' : '○');
+                                    }
+                                }
+                                currentNightStaff = activeNursingStaff.filter(s => rosterData[s.id]?.[ds] === '＜');
+                                changedInLoop = true;
+                            }
+
+                            for (let tier = 0; tier <= 2 && currentNightStaff.length < reqNight; tier++) {
+                                while (currentNightStaff.length < reqNight) {
+                                    const candidates = activeNursingStaff.filter(s => {
+                                        if (s.canNight === false || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
+                                        if (lockedCells[s.id][ds] || rosterData[s.id]?.[ds] === '＜' || rosterData[s.id]?.[ds] === '＞') return false;
+                                        const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
+                                        if (prevDs && (rosterData[s.id]?.[prevDs] === '＜' || (rosterData[s.id]?.[prevDs] === '＞' && tier < 2 && autoGenConfig.forbidConsecutiveNightBlocks))) return false;
+                                        if (cIdx + 1 < curDays.length) {
+                                            const nextDs = curDays[cIdx + 1].dateStr;
+                                            if (lockedCells[s.id][nextDs] && rosterData[s.id]?.[nextDs] !== '＞') return false;
+                                            if (rosterData[s.id]?.[nextDs] === '＜') return false;
+                                        }
+                                        if (tier === 0) {
+                                            if (getMonthNightCount(s.id) >= (s.maxNightPerMonth ?? autoGenConfig.defaultMaxNightCount)) return false;
+                                            if (getConsecWorkBefore(s.id, allIdx) + 2 > rules.maxConsecutiveWorkDays) return false;
+                                            if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
+                                        } else if (tier === 1) {
+                                            if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
+                                        }
+                                        return true;
+                                    });
+                                    if (candidates.length === 0) break;
+                                    candidates.sort((a, b) => getNightCandidateCost(a, d, allIdx, currentNightStaff) - getNightCandidateCost(b, d, allIdx, currentNightStaff));
+                                    const chosen = candidates[0];
+                                    setShiftInCurrentMonth(chosen.id, ds, '＜');
+                                    if (cIdx + 1 < curDays.length) {
+                                        const nextDs = curDays[cIdx + 1].dateStr;
+                                        if (!lockedCells[chosen.id][nextDs]) setShiftInCurrentMonth(chosen.id, nextDs, '＞');
+                                    }
+                                    if (cIdx + 2 < curDays.length && autoGenConfig.restDaysAfterPostNight >= 1) {
+                                        const restDs = curDays[cIdx + 2].dateStr;
+                                        if (!lockedCells[chosen.id][restDs] && rosterData[chosen.id]?.[restDs] !== '＜' && rosterData[chosen.id]?.[restDs] !== '＞') {
+                                            setShiftInCurrentMonth(chosen.id, restDs, curDays[cIdx + 2].isHoliday ? '◎' : '○');
+                                        }
+                                    }
+                                    if (tier >= 1) relaxedLog.add('夜勤人数確保のため、一部スタッフの月間夜勤上限または連勤制限を緩和しました');
+                                    if (tier >= 2) relaxedLog.add('夜勤人数確保のため、一部NGペアまたは連続夜勤制限を緩和しました');
+                                    currentNightStaff = activeNursingStaff.filter(s => rosterData[s.id]?.[ds] === '＜');
+                                    changedInLoop = true;
+                                }
+                            }
+                        });
+
+                        curDays.forEach((d, cIdx) => {
+                            if (!isWeekendOrHoliday(d)) return;
+                            const ds = d.dateStr;
+                            const allIdx = firstCurIdx + cIdx;
+                            const reqDay = getReqStaff(d).day;
+                            let currentDayCount = countDayWork(ds);
+
+                            while (currentDayCount > reqDay) {
+                                const removable = activeNursingStaff.filter(s =>
+                                    !lockedCells[s.id][ds] &&
+                                    rosterData[s.id]?.[ds] === '‥' &&
+                                    !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')
+                                ).sort((a, b) => {
+                                    const remA = get4WeekPublicOffStats(a.id, ds).remainingNeeded;
+                                    const remB = get4WeekPublicOffStats(b.id, ds).remainingNeeded;
+                                    if (remA !== remB) return remB - remA;
+                                    return getConsecWorkBefore(b.id, allIdx) - getConsecWorkBefore(a.id, allIdx);
+                                });
+                                if (removable.length === 0) break;
+                                setShiftInCurrentMonth(removable[0].id, ds, d.isHoliday ? '◎' : '○');
+                                currentDayCount = countDayWork(ds);
+                                changedInLoop = true;
+                            }
+
+                            for (let tier = 0; tier <= 1 && currentDayCount < reqDay; tier++) {
+                                while (currentDayCount < reqDay) {
+                                    const candidates = activeNursingStaff.filter(s => {
+                                        if (lockedCells[s.id][ds] || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
+                                        const curCode = rosterData[s.id]?.[ds];
+                                        if (curCode && !isOffShift(curCode)) return false;
+                                        const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
+                                        const prevCode = prevDs ? rosterData[s.id]?.[prevDs] : '';
+                                        if (autoGenConfig.enforceForwardRotation && (prevCode === '＞' || prevCode === '中')) return false;
+                                        if (tier === 0) {
+                                            if (getConsecWorkBefore(s.id, allIdx) + 1 + getConsecWorkAfter(s.id, allIdx) > rules.maxConsecutiveWorkDays) return false;
+                                        }
+                                        return true;
+                                    }).sort((a, b) => {
+                                        const offDiff = getMonthTotalOffCount(b.id) - getMonthTotalOffCount(a.id);
+                                        if (offDiff !== 0) return offDiff;
+                                        return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
+                                    });
+                                    if (candidates.length === 0) break;
+                                    setShiftInCurrentMonth(candidates[0].id, ds, '‥');
+                                    if (tier === 1) relaxedLog.add('土日祝の日勤人数確保のため、一部スタッフの連続勤務上限または公休数を緩和しました');
+                                    currentDayCount = countDayWork(ds);
+                                    changedInLoop = true;
+                                }
+                            }
+                        });
+
+                        const allTargetsMet = curDays.every(d => {
+                            const req = getReqStaff(d);
+                            const nOk = getDailyShiftCount(d.dateStr, 'night') === req.night;
+                            const dOk = !isWeekendOrHoliday(d) || countDayWork(d.dateStr) === req.day;
+                            return nOk && dOk;
+                        });
+                        if (allTargetsMet || !changedInLoop) break;
+                    }
+
+                    // ================= 仕上げフェーズ =================
                     const holidaysInMonth = curDays.filter(d => d.isHoliday);
                     activeNursingStaff.forEach(s => {
                         if (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') return;
                         curDays.forEach((d) => {
                             const st4w = get4WeekPublicOffStats(s.id, d.dateStr);
-                            if (st4w.remainingNeeded > 0 && !d.isHoliday && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥') {
-                                if (getDailyShiftCount(d.dateStr, 'day') > getReqStaff(d).day) setShiftInCurrentMonth(s.id, d.dateStr, '○');
+                            if (st4w.remainingNeeded > 0 && !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥') {
+                                if (countDayWork(d.dateStr) > getReqStaff(d).day) setShiftInCurrentMonth(s.id, d.dateStr, '○');
                             }
                         });
                         if (autoGenConfig.compensateHolidayWork && holidaysInMonth.length > 0) {
@@ -1930,25 +2538,26 @@
                             const existingCompensatoryHol = curDays.filter(d => !d.isHoliday && rosterData[s.id]?.[d.dateStr] === '◎').length;
                             let compNeeded = workedHolidaysCount - existingCompensatoryHol;
                             if (compNeeded > 0) {
-                                const compCandidates = curDays.filter((d) => !d.isHoliday && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥');
+                                const compCandidates = curDays.filter((d) => !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥');
                                 compCandidates.sort((a, b) => {
                                     const aIdx = curDays.findIndex(x => x.dateStr === a.dateStr); const bIdx = curDays.findIndex(x => x.dateStr === b.dateStr);
                                     const aAdjOff = ((aIdx > 0 && isOffShift(rosterData[s.id]?.[curDays[aIdx - 1].dateStr])) || (aIdx + 1 < curDays.length && isOffShift(rosterData[s.id]?.[curDays[aIdx + 1].dateStr]))) ? 1 : 0;
                                     const bAdjOff = ((bIdx > 0 && isOffShift(rosterData[s.id]?.[curDays[bIdx - 1].dateStr])) || (bIdx + 1 < curDays.length && isOffShift(rosterData[s.id]?.[curDays[bIdx + 1].dateStr]))) ? 1 : 0;
                                     if (autoGenConfig.enforceFairness && s.canNight !== false && aAdjOff !== bAdjOff) return bAdjOff - aAdjOff;
-                                    return getDailyShiftCount(b.dateStr, 'day') - getDailyShiftCount(a.dateStr, 'day');
+                                    return countDayWork(b.dateStr) - countDayWork(a.dateStr);
                                 });
                                 for (const cd of compCandidates) { if (compNeeded <= 0) break; setShiftInCurrentMonth(s.id, cd.dateStr, '◎'); compNeeded--; }
                             }
                         }
                         if (autoGenConfig.enforceFairness && s.canNight !== false && getConsecutiveOffBlocksCount(s.id) < 2) {
                             for (let cIdx = 1; cIdx < curDays.length - 1; cIdx++) {
-                                const curDs = curDays[cIdx].dateStr;
-                                if (isPublicOffShift(rosterData[s.id]?.[curDays[cIdx - 1].dateStr]) && rosterData[s.id]?.[curDs] === '‥' && !lockedCells[s.id][curDs] && !curDays[cIdx].isHoliday) {
-                                    if (getDailyShiftCount(curDs, 'day') > getReqStaff(curDays[cIdx]).day) {
+                                const curD = curDays[cIdx];
+                                const curDs = curD.dateStr;
+                                if (isPublicOffShift(rosterData[s.id]?.[curDays[cIdx - 1].dateStr]) && rosterData[s.id]?.[curDs] === '‥' && !lockedCells[s.id][curDs] && !isWeekendOrHoliday(curD)) {
+                                    if (countDayWork(curDs) > getReqStaff(curD).day) {
                                         const { dates: cycleDates } = get4WeekCycleDates(curDs);
                                         const swapTargetDs = curDays.find((otherD, oIdx) => {
-                                            if (Math.abs(oIdx - cIdx) <= 2 || !cycleDates.includes(otherD.dateStr) || lockedCells[s.id][otherD.dateStr] || otherD.isHoliday || rosterData[s.id]?.[otherD.dateStr] !== '○') return false;
+                                            if (Math.abs(oIdx - cIdx) <= 2 || !cycleDates.includes(otherD.dateStr) || lockedCells[s.id][otherD.dateStr] || isWeekendOrHoliday(otherD) || rosterData[s.id]?.[otherD.dateStr] !== '○') return false;
                                             const oPrev = oIdx > 0 ? rosterData[s.id]?.[curDays[oIdx - 1].dateStr] : ''; const oNext = oIdx + 1 < curDays.length ? rosterData[s.id]?.[curDays[oIdx + 1].dateStr] : '';
                                             return !(oPrev === '＞' || isOffShift(oPrev) || isOffShift(oNext) || oNext === '＜');
                                         })?.dateStr;
@@ -1959,7 +2568,48 @@
                         }
                     });
 
-                    autoSave(); showToast(`${currentMonth.value}月分を自動生成しました（補助者は除外）`);
+                    // ================= 最終検証と未達レポート =================
+                    const issues = [];
+                    const nightMismatchDays = [];
+                    const weekendMismatchDays = [];
+                    const weekdayShortDays = [];
+
+                    curDays.forEach(d => {
+                        const req = getReqStaff(d);
+                        const nCnt = getDailyShiftCount(d.dateStr, 'night');
+                        const dCnt = countDayWork(d.dateStr);
+                        if (nCnt !== req.night) nightMismatchDays.push(`${d.dayNum}日(${nCnt}/${req.night}名)`);
+                        if (isWeekendOrHoliday(d) && dCnt !== req.day) weekendMismatchDays.push(`${d.dayNum}日(${dCnt}/${req.day}名)`);
+                        if (!isWeekendOrHoliday(d) && dCnt < req.day) weekdayShortDays.push(`${d.dayNum}日(${dCnt}/${req.day}名)`);
+                    });
+
+                    if (nightMismatchDays.length > 0) issues.push(`【夜勤人数の不一致】\n${nightMismatchDays.join('、')}`);
+                    if (weekendMismatchDays.length > 0) issues.push(`【土日祝の日勤人数不一致】\n${weekendMismatchDays.join('、')}`);
+                    if (weekdayShortDays.length > 0) issues.push(`【平日の日勤人数不足】\n${weekdayShortDays.join('、')}`);
+                    if (relaxedLog.size > 0) issues.push(`【人数確保に伴う条件緩和】\n・${Array.from(relaxedLog).join('\n・')}`);
+
+                    const shortOffStaff = [];
+                    const lastDayStr = curDays[curDays.length - 1]?.dateStr;
+                    if (lastDayStr) {
+                        activeNursingStaff.forEach(s => {
+                            if (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') return;
+                            const st4w = get4WeekPublicOffStats(s.id, lastDayStr);
+                            if (st4w.remainingNeeded > 0) shortOffStaff.push(`${s.name}(不足${st4w.remainingNeeded}日)`);
+                        });
+                    }
+                    if (shortOffStaff.length > 0) issues.push(`【4週公休の未達】\n${shortOffStaff.join('、')}`);
+
+                    autoSave();
+                    const learnSuffix = useLearn ? `（過去${lm.monthCount}ヶ月分の学習を反映）` : '';
+                    if (issues.length > 0) {
+                        showInfoDialog(
+                            '自動生成完了（一部条件を満たせませんでした）',
+                            `${learnSuffix ? learnSuffix + '\n' : ''}スタッフの人数や希望休の制約により、以下の条件を満たせない箇所があります。\n\n${issues.join('\n\n')}`,
+                            true
+                        );
+                    } else {
+                        showToast(`${currentMonth.value}月分を全条件クリアで自動生成しました！${learnSuffix}`);
+                    }
                 };
 
                 const selectedFiscalYear = ref(now.getMonth() + 1 >= 4 ? now.getFullYear() : now.getFullYear() - 1);
@@ -2016,9 +2666,9 @@
                 const getComboSymbolName = (c) => groupOptions.find(g=>g.value===c)?.label || getSymbolObj(c)?.code || c;
                 
                 const exportData = () => {
-                    const dataStr = JSON.stringify({ roomId: currentRoomId.value, staffList, symbols, rosterData, requestData, rules, autoGenConfig, cycleStartDate: cycleStartDate.value }, null, 2);
+                    const dataStr = JSON.stringify({ roomId: currentRoomId.value, staffList, symbols, rosterData, requestData, rules, autoGenConfig, learningData, cycleStartDate: cycleStartDate.value }, null, 2);
                     const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([dataStr], { type: 'application/json' })); link.download = `roster_data.json`; link.click();
-                    showToast('バックアップJSONを出力しました。同じフォルダに置くと次回起動時に読み込めます。');
+                    showToast('バックアップJSON（学習データ含む）を出力しました。同じフォルダに置くと次回起動時に読み込めます。');
                 };
 
                 const importData = (e) => {
@@ -2063,9 +2713,9 @@
                 });
 
                 return {
-                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, applyJnaStandardPreset, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
+                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, manualSave, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isMismatch, getComboSymbolName, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isMismatch, getComboSymbolName, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
