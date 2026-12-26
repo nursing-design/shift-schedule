@@ -244,7 +244,13 @@
                             <button @click="stampPage = Math.min(maxStampPage, stampPage + 1)" :disabled="stampPage >= maxStampPage" class="px-1.5 py-1 hover:bg-slate-100 disabled:opacity-30 text-slate-600 transition"><i class="fa-solid fa-caret-right"></i></button>
                         </div>
 
-                        <button v-for="sym in paginatedSymbols" :key="sym.id" @click="selectSymbol(sym.code)" :style="{ backgroundColor: sym.bg, color: sym.text }" :class="selectedSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition border border-slate-300 shrink-0 min-w-[36px] text-center">{{ sym.code }}</button>
+                        <button v-for="sym in paginatedSymbols" :key="sym.id" @click="selectSymbol(sym.code)" :style="getSymbolStyle(sym.code)" :class="selectedSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 shrink-0 min-w-[38px] h-[30px] relative flex items-center justify-center overflow-hidden">
+                            <template v-if="sym.half">
+                                <span class="absolute top-0.5 left-1 text-[9px] leading-none font-black" :style="{ color: sym.half.am.text }">{{ sym.half.am.label }}</span>
+                                <span class="absolute bottom-0.5 right-1 text-[9px] leading-none font-black" :style="{ color: sym.half.pm.text }">{{ sym.half.pm.label }}</span>
+                            </template>
+                            <template v-else>{{ sym.code }}</template>
+                        </button>
                         
                         <button @click="selectSymbol('＜＞')" :class="selectedSymbol === '＜＞' ? 'ring-2 ring-indigo-600 scale-105 font-black bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-800 border border-indigo-300'" class="px-3 py-1.5 rounded-lg text-xs font-bold transition shrink-0 flex items-center ml-1"><i class="fa-solid fa-moon mr-1"></i>＜＞ 入り・明け</button>
                         <button @click="selectSymbol('')" :class="selectedSymbol === '' ? 'ring-2 ring-indigo-600 bg-slate-800 text-white' : 'bg-slate-200 text-slate-600'" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 ml-1">消去</button>
@@ -274,7 +280,13 @@
                         <button @click="stampPage = Math.min(maxStampPage, stampPage + 1)" :disabled="stampPage >= maxStampPage" class="px-2.5 py-0.5 bg-slate-100 hover:bg-slate-200 disabled:opacity-30 rounded text-slate-600 transition"><i class="fa-solid fa-caret-right"></i></button>
                     </div>
                     <div class="grid grid-cols-4 gap-1.5 p-0.5">
-                        <button v-for="sym in paginatedSymbols" :key="'f-'+sym.id" @click="selectSymbol(sym.code)" :style="{ backgroundColor: sym.bg, color: sym.text }" :class="selectedSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="py-1.5 rounded-lg text-xs font-bold transition border border-slate-300">{{ sym.code }}</button>
+                        <button v-for="sym in paginatedSymbols" :key="'f-'+sym.id" @click="selectSymbol(sym.code)" :style="getSymbolStyle(sym.code)" :class="selectedSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 h-[30px] relative flex items-center justify-center overflow-hidden">
+                            <template v-if="sym.half">
+                                <span class="absolute top-0.5 left-1 text-[9px] leading-none font-black" :style="{ color: sym.half.am.text }">{{ sym.half.am.label }}</span>
+                                <span class="absolute bottom-0.5 right-1 text-[9px] leading-none font-black" :style="{ color: sym.half.pm.text }">{{ sym.half.pm.label }}</span>
+                            </template>
+                            <template v-else>{{ sym.code }}</template>
+                        </button>
                         <button @click="selectSymbol('＜＞')" :class="selectedSymbol === '＜＞' ? 'ring-2 ring-indigo-600 scale-105 bg-indigo-700 text-white' : 'bg-indigo-50 text-indigo-800 border border-indigo-300'" class="py-1.5 rounded-lg text-xs font-bold transition flex items-center justify-center col-span-4 mt-1"><i class="fa-solid fa-moon mr-1"></i>＜＞ 入り・明け(2日)</button>
                         <button @click="selectSymbol('')" :class="selectedSymbol === '' ? 'bg-slate-800 text-white' : 'bg-slate-200 text-slate-700'" class="py-1.5 rounded-lg text-xs font-bold transition col-span-4 mt-0.5">選択解除 (消去モード)</button>
                     </div>
@@ -319,7 +331,13 @@
                                         @mousedown="startPaint($event, staff.id, d.dateStr)" @mouseenter="onCellMouseEnter($event, staff.id, d.dateStr)" @click="cellClicked(staff.id, d.dateStr)" @dblclick="cellDblClicked(staff.id, d.dateStr)"
                                         :class="[d.isCurrentMonth ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':''), d.is4WeekThick ? 'border-r-2 border-r-slate-800' : 'border-r border-slate-200', isRuleCheckActive && ruleViolations[staff.id]?.[d.dateStr] ? 'bg-fuchsia-100 ring-2 ring-fuchsia-600 font-bold z-10 relative' : '', isMismatch(staff.id, d.dateStr) ? 'bg-rose-100 ring-2 ring-rose-500 font-bold z-10 relative' : '']"
                                         class="p-0.5 border-b align-middle select-none min-w-[32px] max-w-[32px] h-[34px] relative">
-                                        <div v-if="getRosterSymbol(staff.id, d.dateStr)" :style="getSymbolStyle(getRosterSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm active:scale-95 pointer-events-none z-10 relative">{{ getRosterSymbol(staff.id, d.dateStr) }}</div>
+                                        <div v-if="getRosterSymbol(staff.id, d.dateStr)" :style="getSymbolStyle(getRosterSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm active:scale-95 pointer-events-none z-10 relative overflow-hidden">
+                                            <template v-if="getSymbolObj(getRosterSymbol(staff.id, d.dateStr))?.half">
+                                                <span class="absolute top-0.5 left-0.5 text-[8px] leading-none font-black" :style="{ color: getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.am.text }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.am.label }}</span>
+                                                <span class="absolute bottom-0.5 right-0.5 text-[8px] leading-none font-black" :style="{ color: getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.text }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.label }}</span>
+                                            </template>
+                                            <template v-else>{{ getRosterSymbol(staff.id, d.dateStr) }}</template>
+                                        </div>
                                         <div v-else-if="getRequestSymbol(staff.id, d.dateStr)" class="w-full h-full rounded border border-dashed border-amber-400 bg-amber-50/70 flex items-center justify-center text-[10px] font-bold text-amber-800 pointer-events-none z-10 relative">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
                                         <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-extrabold shadow-md z-20 border border-white pointer-events-none" :class="isMismatch(staff.id, d.dateStr) ? 'bg-rose-600 text-white ring-2 ring-rose-400 animate-pulse' : 'bg-emerald-600 text-white'"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
                                     </td>
@@ -1092,7 +1110,13 @@
                             <tbody class="divide-y divide-slate-200">
                                 <tr v-for="(sym, symIdx) in symbols" :key="'sym-'+sym.id" class="hover:bg-slate-50 transition-colors">
                                     <td class="p-1.5 text-center align-middle"><div class="flex items-center justify-center space-x-1"><button @click="moveSymbolUp(symIdx)" :disabled="symIdx === 0" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-up"></i></button><button @click="moveSymbolDown(symIdx)" :disabled="symIdx === symbols.length - 1" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-down"></i></button></div></td>
-                                    <td class="p-1.5 text-center align-middle border-l border-slate-200"><div :style="{ backgroundColor: sym.bg, color: sym.text }" class="w-7 h-7 rounded mx-auto flex items-center justify-center font-bold border border-slate-300 text-xs shadow-sm">{{ sym.code }}</div></td>
+                                    <td class="p-1.5 text-center align-middle border-l border-slate-200"><div :style="getSymbolStyle(sym.code)" class="w-7 h-7 rounded mx-auto flex items-center justify-center font-bold border border-slate-300 text-xs shadow-sm relative overflow-hidden">
+                                        <template v-if="sym.half">
+                                            <span class="absolute top-0 left-0.5 text-[7px] leading-none font-black" :style="{ color: sym.half.am.text }">{{ sym.half.am.label }}</span>
+                                            <span class="absolute bottom-0 right-0.5 text-[7px] leading-none font-black" :style="{ color: sym.half.pm.text }">{{ sym.half.pm.label }}</span>
+                                        </template>
+                                        <template v-else>{{ sym.code }}</template>
+                                    </div></td>
                                     <td class="p-1.5 align-middle border-l border-slate-200"><input type="text" v-model="sym.code" @change="autoSave" class="w-12 border border-slate-300 rounded px-1 py-0.5 font-bold text-center outline-none focus:border-indigo-400"></td>
                                     <td class="p-1.5 text-center align-middle border-l border-slate-200">
                                         <select v-model.number="sym.page" @change="autoSave" class="border border-slate-300 rounded px-1 py-0.5 text-[11px] font-bold bg-slate-50 outline-none">
@@ -1107,7 +1131,7 @@
                                     <td class="p-1.5 align-middle border-l border-slate-200"><div class="flex items-center space-x-1"><input type="color" v-model="sym.text" @change="autoSave" class="w-6 h-6 border-0 rounded p-0 cursor-pointer"><span class="text-[9px] font-mono text-slate-400">{{sym.text}}</span></div></td>
                                     <td class="p-1.5 align-middle border-l border-slate-200">
                                         <select v-model="sym.category" @change="autoSave" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 outline-none">
-                                            <option value="day">日勤グループ</option><option value="mid">中勤グループ</option><option value="night">入り(夜勤)</option><option value="post_night">明け</option><option value="committee">委員会</option><option value="training">研修</option><option value="off_pub">公休</option><option value="off_paid">年休(有休)</option><option value="off_hol">祝休</option><option value="off_holiday">汎用休日</option><option value="none">対象外</option>
+                                            <option value="day">日勤グループ</option><option value="mid">中勤グループ</option><option value="night">入り(夜勤)</option><option value="post_night">明け</option><option value="committee">委員会</option><option value="training">研修</option><option value="off_pub">公休</option><option value="off_paid">年休(有休)</option><option value="off_hol">祝休</option><option value="off_holiday">汎用休日</option><option value="half">半日(0.5ずつ集計)</option><option value="none">対象外</option>
                                         </select>
                                     </td>
                                     <td class="p-1.5 text-center align-middle border-l border-slate-200"><button @click="removeSymbol(sym.id)" class="text-rose-600 hover:text-rose-800 transition p-1"><i class="fa-solid fa-trash-can"></i></button></td>
@@ -1284,6 +1308,17 @@
                     none: { dot: '#cbd5e1', name: 'なし' }
                 });
 
+                const defaultHalfSymbols = [
+                    { id: 's_half_dc', code: '‥/委', name: '日勤/委員会', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' } } },
+                    { id: 's_half_cd', code: '委/‥', name: '委員会/日勤', bg: '#e0f2fe', text: '#075985', category: 'half', page: 2, half: { am: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
+                    { id: 's_half_dt', code: '‥/研', name: '日勤/研修', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '研', bg: '#ccfbf1', text: '#115e59', cat: 'training' } } },
+                    { id: 's_half_td', code: '研/‥', name: '研修/日勤', bg: '#ccfbf1', text: '#115e59', category: 'half', page: 2, half: { am: { label: '研', bg: '#ccfbf1', text: '#115e59', cat: 'training' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
+                    { id: 's_half_db', code: '‥/出', name: '日勤/出張', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '出', bg: '#fce7f3', text: '#9d174d', cat: 'training' } } },
+                    { id: 's_half_bd', code: '出/‥', name: '出張/日勤', bg: '#fce7f3', text: '#9d174d', category: 'half', page: 2, half: { am: { label: '出', bg: '#fce7f3', text: '#9d174d', cat: 'training' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
+                    { id: 's_half_dp', code: '‥/年', name: '日勤/年休', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '年', bg: '#bae6fd', text: '#0369a1', cat: 'off_paid' } } },
+                    { id: 's_half_pd', code: '年/‥', name: '年休/日勤', bg: '#bae6fd', text: '#0369a1', category: 'half', page: 2, half: { am: { label: '年', bg: '#bae6fd', text: '#0369a1', cat: 'off_paid' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } }
+                ];
+
                 const defaultSymbols = [
                     { id: 's_day', code: '‥', name: '日勤', bg: '#fef3c7', text: '#92400e', category: 'day', page: 0 },
                     { id: 's_mid', code: '中', name: '中勤', bg: '#fef08a', text: '#713f12', category: 'mid', page: 0 },
@@ -1298,9 +1333,10 @@
                     { id: 's_sum2', code: '夏2', name: '夏休2', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
                     { id: 's_sum3', code: '夏3', name: '夏休3', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
                     { id: 's_sum4', code: '夏4', name: '夏休4', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
-                    { id: 's_sum5', code: '夏5', name: '夏休5', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 }
+                    { id: 's_sum5', code: '夏5', name: '夏休5', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
+                    ...defaultHalfSymbols
                 ];
-                const symbols = reactive([...defaultSymbols]);
+                const symbols = reactive(JSON.parse(JSON.stringify(defaultSymbols)));
 
                 const stampPage = ref(0);
                 const maxStampPage = computed(() => {
@@ -1475,7 +1511,28 @@
                 });
 
                 const getSymbolObj = (c) => symbols.find(s => s.code === c);
-                const getSymbolStyle = (c) => { const s = getSymbolObj(c); return s ? { backgroundColor: s.bg, color: s.text } : { backgroundColor: '#f1f5f9', color: '#475569' }; };
+                const getSymbolStyle = (c) => {
+                    const s = getSymbolObj(c);
+                    if (!s) return { backgroundColor: '#f1f5f9', color: '#475569' };
+                    if (s.half && s.half.am && s.half.pm) {
+                        const bg = `linear-gradient(135deg, ${s.half.am.bg} 0%, ${s.half.am.bg} 48.5%, #94a3b8 48.5%, #94a3b8 51.5%, ${s.half.pm.bg} 51.5%, ${s.half.pm.bg} 100%)`;
+                        return { background: bg, color: s.half.am.text };
+                    }
+                    return { backgroundColor: s.bg, color: s.text };
+                };
+                const getSymbolCategoryWeight = (sym, cat) => {
+                    if (!sym) return 0;
+                    if (sym.half) {
+                        let w = 0;
+                        if (sym.half.am?.cat === cat) w += 0.5;
+                        if (sym.half.pm?.cat === cat) w += 0.5;
+                        return w;
+                    }
+                    if (cat === 'off_pub' && (sym.category === 'off_pub' || sym.code === '○')) return 1;
+                    if (cat === 'off_paid' && (sym.category === 'off_paid' || sym.code === '年')) return 1;
+                    if (cat === 'off_hol' && (sym.category === 'off_hol' || sym.code === '◎')) return 1;
+                    return sym.category === cat ? 1 : 0;
+                };
                 const getRequestSymbolStyle = (c) => { if (c === '休') return { backgroundColor: '#d1fae5', color: '#065f46' }; const s = getSymbolObj(c); return s ? { backgroundColor: s.bg, color: s.text } : { backgroundColor: '#fef3c7', color: '#92400e' }; };
                 const getTeamColor = (t) => teamColors[t] || { dot: '#94a3b8', name: '不明' };
                 const getRosterSymbol = (id, dStr) => rosterData[id]?.[dStr] || '';
@@ -1546,12 +1603,7 @@
                     if (!rosterData[id]) return 0;
                     return daysInMonth.value.filter(d => d.isCurrentMonth).reduce((acc, d) => {
                         const sym = getSymbolObj(rosterData[id][d.dateStr]);
-                        if (!sym) return acc;
-                        if (cat === 'day' && sym.category === 'day') return acc + 1;
-                        if (cat === 'off_pub' && (sym.category === 'off_pub' || sym.code === '○')) return acc + 1;
-                        if (cat === 'off_paid' && (sym.category === 'off_paid' || sym.code === '年')) return acc + 1;
-                        if (cat === 'off_hol' && (sym.category === 'off_hol' || sym.code === '◎')) return acc + 1;
-                        return sym.category === cat ? acc + 1 : acc;
+                        return acc + getSymbolCategoryWeight(sym, cat);
                     }, 0);
                 };
 
@@ -1630,7 +1682,14 @@
                     const fy = getTargetFiscalYear(cy, cm);
                     if (cm === 4 && cy === fy) return 0;
                     const end = new Date(cy, cm - 1, 0), endStr = `${end.getFullYear()}-${String(end.getMonth()+1).padStart(2,'0')}-${String(end.getDate()).padStart(2,'0')}`;
-                    return Object.entries(rosterData[id]).filter(([ds, c]) => ds >= `${fy}-04-01` && ds <= endStr && (getSymbolObj(c)?.category === 'off_paid' || c === '年')).length;
+                    return Object.entries(rosterData[id]).reduce((acc, [ds, c]) => {
+                        if (ds >= `${fy}-04-01` && ds <= endStr) {
+                            const sym = getSymbolObj(c);
+                            if (sym) return acc + getSymbolCategoryWeight(sym, 'off_paid');
+                            if (c === '年') return acc + 1;
+                        }
+                        return acc;
+                    }, 0);
                 };
                 const getStaffLeaveInfo = (st, cy, cm) => {
                     if (!st) return { initial: 0, usedPrior: 0, remaining: 0 };
@@ -1862,6 +1921,11 @@
                                     category: 'off_holiday',
                                     page: 1
                                 });
+                            }
+                        });
+                        defaultHalfSymbols.forEach(hs => {
+                            if (!loadedSyms.some(s => s.id === hs.id || s.code === hs.code)) {
+                                loadedSyms.push(JSON.parse(JSON.stringify(hs)));
                             }
                         });
                         symbols.splice(0, symbols.length, ...loadedSyms);
@@ -2151,7 +2215,7 @@
                     });
                 };
 
-                const isWorkShift = (code) => { if (!code) return false; const sym = getSymbolObj(code); return sym ? ['day', 'mid', 'night', 'post_night', 'committee', 'training'].includes(sym.category) : false; };
+                const isWorkShift = (code) => { if (!code) return false; const sym = getSymbolObj(code); return sym ? ['day', 'mid', 'night', 'post_night', 'committee', 'training', 'half'].includes(sym.category) : false; };
                 const isPublicOffShift = (code) => { if (!code) return false; const sym = getSymbolObj(code); return sym ? (sym.category === 'off_pub' || sym.code === '○') : code === '○'; };
                 const formatDateStr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 
@@ -2681,12 +2745,21 @@
                 const fiscalMonths = computed(() => [...Array(9)].map((_,i)=>({year:selectedFiscalYear.value, month:i+4})).concat([...Array(3)].map((_,i)=>({year:selectedFiscalYear.value+1, month:i+1}))));
                 const getStaffMonthCount = (id, y, m, mKey) => {
                     if (!rosterData[id]) return 0;
+                    const workCats = ['day','mid','night','post_night','committee','training'];
                     let c = 0; const tot = new Date(y, m, 0).getDate();
                     for(let d=1; d<=tot; d++) {
                         const sym = getSymbolObj(rosterData[id][`${y}-${String(m).padStart(2,'0')}-${String(d).padStart(2,'0')}`]);
                         if(!sym) continue;
-                        if (mKey === 'total_work' && ['day','mid','night','post_night','committee','training'].includes(sym.category)) c++;
-                        else if (sym.category === mKey || (mKey === 'off_pub' && sym.code === '○') || (mKey === 'off_paid' && sym.code === '年') || (mKey === 'off_hol' && sym.code === '◎')) c++;
+                        if (mKey === 'total_work') {
+                            if (sym.half) {
+                                if (workCats.includes(sym.half.am?.cat)) c += 0.5;
+                                if (workCats.includes(sym.half.pm?.cat)) c += 0.5;
+                            } else if (workCats.includes(sym.category)) {
+                                c += 1;
+                            }
+                        } else {
+                            c += getSymbolCategoryWeight(sym, mKey);
+                        }
                     }
                     return c;
                 };
