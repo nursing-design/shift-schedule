@@ -2721,8 +2721,11 @@
                 
                 const exportData = () => {
                     const dataStr = JSON.stringify({ roomId: currentRoomId.value, staffList, symbols, rosterData, requestData, rules, autoGenConfig, learningData, cycleStartDate: cycleStartDate.value }, null, 2);
-                    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([dataStr], { type: 'application/json' })); link.download = `roster_data.json`; link.click();
-                    showToast('バックアップJSON（学習データ含む）を出力しました。同じフォルダに置くと次回起動時に読み込めます。');
+                    const now = new Date();
+                    const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                    const fileName = `${dateStr}_勤務シフト.json`;
+                    const link = document.createElement('a'); link.href = URL.createObjectURL(new Blob([dataStr], { type: 'application/json' })); link.download = fileName; link.click();
+                    showToast(`バックアップJSON（${fileName}）を出力しました。`);
                 };
 
                 const importData = (e) => {
