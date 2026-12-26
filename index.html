@@ -1044,6 +1044,7 @@
                 <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 max-w-4xl shrink-0">
                     <h2 class="font-bold text-slate-800 text-sm sm:text-base flex items-center mb-2"><i class="fa-solid fa-link-slash text-rose-500 mr-2"></i>禁止勤務組み合わせ (NGパターン)</h2>
                     <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mb-3">
+                        <select v-model="newNgComboStaffId" class="border rounded px-2 py-1.5 text-xs font-bold outline-none bg-white"><option value="">対象: 全スタッフ</option><option v-for="s in staffList" :key="'ngcs-'+s.id" :value="s.id">{{ s.name }}</option></select>
                         <select v-model.number="newNgComboLength" class="border rounded px-2 py-1.5 text-xs font-bold outline-none"><option :value="2">2日連続</option><option :value="3">3日連続</option></select>
                         <div class="flex items-center space-x-1.5">
                             <select v-model="newNgComboSymbols[0]" class="border rounded px-2 py-1.5 text-xs font-bold min-w-[100px] outline-none"><option value="">(1日目)</option><option v-for="g in groupOptions" :key="'c1g'+g.value" :value="g.value">{{ g.label }}</option><option v-for="s in symbols" :key="'c1s'+s.code" :value="s.code">{{ s.code }}</option></select>
@@ -1057,14 +1058,18 @@
                         <button @click="addNgCombo" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs shadow transition"><i class="fa-solid fa-plus mr-1"></i>追加</button>
                     </div>
                     <table class="w-full text-xs text-left border-collapse bg-white border border-slate-200">
-                        <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-2 w-10 text-center">No.</th><th class="p-2 border-l border-slate-200">禁止パターン</th><th class="p-2 w-10 text-center border-l border-slate-200">削除</th></tr></thead>
+                        <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-2 w-10 text-center">No.</th><th class="p-2 w-32 border-l border-slate-200">対象</th><th class="p-2 border-l border-slate-200">禁止パターン</th><th class="p-2 w-10 text-center border-l border-slate-200">削除</th></tr></thead>
                         <tbody class="divide-y divide-slate-200">
-                            <tr v-for="(combo, idx) in rules.ngCombos" :key="'ngc-'+idx" class="hover:bg-slate-50">
+                            <tr v-for="(entry, idx) in rules.ngCombos" :key="'ngc-'+idx" class="hover:bg-slate-50">
                                 <td class="p-2 font-mono text-slate-400 text-center">{{ idx + 1 }}</td>
-                                <td class="p-2 font-bold border-l border-slate-200"><span v-for="(item, i) in combo" :key="'it-'+i" class="inline-flex items-center"><span class="px-2 py-1 bg-slate-100 border border-slate-300 rounded shadow-sm text-[11px]">{{ getComboSymbolName(item) }}</span><i v-if="i < combo.length - 1" class="fa-solid fa-arrow-right mx-1.5 text-[10px] text-slate-400"></i></span></td>
+                                <td class="p-2 border-l border-slate-200">
+                                    <span v-if="getNgComboStaffId(entry)" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"><i class="fa-solid fa-user mr-1 text-[9px]"></i>{{ getStaffNameById(getNgComboStaffId(entry)) }}</span>
+                                    <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">全スタッフ</span>
+                                </td>
+                                <td class="p-2 font-bold border-l border-slate-200"><span v-for="(item, i) in getNgComboPattern(entry)" :key="'it-'+i" class="inline-flex items-center"><span class="px-2 py-1 bg-slate-100 border border-slate-300 rounded shadow-sm text-[11px]">{{ getComboSymbolName(item) }}</span><i v-if="i < getNgComboPattern(entry).length - 1" class="fa-solid fa-arrow-right mx-1.5 text-[10px] text-slate-400"></i></span></td>
                                 <td class="p-2 text-center border-l border-slate-200"><button @click="removeNgCombo(idx)" class="text-rose-600 hover:text-rose-800 transition"><i class="fa-solid fa-trash-can"></i></button></td>
                             </tr>
-                            <tr v-if="rules.ngCombos.length === 0"><td colspan="3" class="p-4 text-center text-slate-400">禁止パターンは設定されていません</td></tr>
+                            <tr v-if="rules.ngCombos.length === 0"><td colspan="4" class="p-4 text-center text-slate-400">禁止パターンは設定されていません</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1393,6 +1398,7 @@
                     showToast('日本看護協会ガイドライン推奨基準をセットしました');
                 };
 
+                const newNgComboStaffId = ref('');
                 const newNgComboLength = ref(2);
                 const newNgComboSymbols = reactive(['', '', '']);
                 const newStaffRule = reactive({ type1: 'role', val1: '看護（基礎）', type2: 'role', val2: '看護（基礎）', shiftScope: 'night' });
@@ -2063,8 +2069,12 @@
                             if (isWorkShift(code)) { consec++; if (consec > rules.maxConsecutiveWorkDays) v[s.id][d.dateStr] = true; } 
                             else consec = 0;
                         });
-                        rules.ngCombos.forEach(combo => {
+                        rules.ngCombos.forEach(entry => {
+                            const targetStaffId = getNgComboStaffId(entry);
+                            if (targetStaffId && targetStaffId !== s.id) return;
+                            const combo = getNgComboPattern(entry);
                             const len = combo.length;
+                            if (len === 0) return;
                             for (let i = 0; i <= dates.length - len; i++) {
                                 let match = true;
                                 for (let j = 0; j < len; j++) { if (!matchSymbolOrGroup(rosterData[s.id]?.[dates[i + j].dateStr], combo[j])) { match = false; break; } }
@@ -2713,7 +2723,17 @@
                 const moveSymbolUp = (i) => { if(i>0) { const t=symbols[i]; symbols[i]=symbols[i-1]; symbols[i-1]=t; autoSave(); } };
                 const moveSymbolDown = (i) => { if(i<symbols.length-1) { const t=symbols[i]; symbols[i]=symbols[i+1]; symbols[i+1]=t; autoSave(); } };
                 
-                const addNgCombo = () => { const cb = newNgComboSymbols.slice(0, newNgComboLength.value).filter(x=>x); if(cb.length === newNgComboLength.value) { rules.ngCombos.push(cb); autoSave(); showToast('NGパターンを追加しました'); } };
+                const getNgComboPattern = (entry) => Array.isArray(entry) ? entry : (Array.isArray(entry?.pattern) ? entry.pattern : []);
+                const getNgComboStaffId = (entry) => Array.isArray(entry) ? '' : (entry?.staffId || '');
+                const addNgCombo = () => {
+                    const cb = newNgComboSymbols.slice(0, newNgComboLength.value).filter(x => x);
+                    if (cb.length === newNgComboLength.value) {
+                        const staffId = newNgComboStaffId.value;
+                        rules.ngCombos.push(staffId ? { staffId, pattern: cb } : cb);
+                        autoSave();
+                        showToast(staffId ? `${getStaffNameById(staffId)} のNGパターンを追加しました` : 'NGパターンを追加しました');
+                    }
+                };
                 const removeNgCombo = (i) => { rules.ngCombos.splice(i, 1); autoSave(); };
                 const addStaffRule = () => { if(newStaffRule.val1 && newStaffRule.val2) { rules.staffNgPairs.push({...newStaffRule, id: 'sp_'+Date.now()}); autoSave(); showToast('NGペアを追加しました'); } };
                 const removeStaffRule = (i) => { rules.staffNgPairs.splice(i, 1); autoSave(); };
@@ -2770,9 +2790,9 @@
                 });
 
                 return {
-                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
+                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isMismatch, getComboSymbolName, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
