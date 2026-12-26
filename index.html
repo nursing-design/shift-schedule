@@ -329,7 +329,7 @@
                                     
                                     <td v-for="d in daysInMonth" :key="'c-'+staff.id+'-'+d.dateStr"
                                         @mousedown="startPaint($event, staff.id, d.dateStr)" @mouseenter="onCellMouseEnter($event, staff.id, d.dateStr)" @click="cellClicked(staff.id, d.dateStr)" @dblclick="cellDblClicked(staff.id, d.dateStr)"
-                                        :class="[d.isCurrentMonth ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':''), d.is4WeekThick ? 'border-r-2 border-r-slate-800' : 'border-r border-slate-200', isRuleCheckActive && ruleViolations[staff.id]?.[d.dateStr] ? 'bg-fuchsia-100 ring-2 ring-fuchsia-600 font-bold z-10 relative' : '', isMismatch(staff.id, d.dateStr) ? 'bg-rose-100 ring-2 ring-rose-500 font-bold z-10 relative' : '']"
+                                        :class="[d.isCurrentMonth ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':''), d.is4WeekThick ? 'border-r-2 border-r-slate-800' : 'border-r border-slate-200', isRuleCheckActive && ruleViolations[staff.id]?.[d.dateStr] ? 'bg-fuchsia-100 ring-2 ring-fuchsia-600 font-bold z-10 relative' : '', isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-100 ring-2 ring-amber-400 font-bold z-10 relative' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-100 ring-2 ring-rose-500 font-bold z-10 relative' : '')]"
                                         class="p-0.5 border-b align-middle select-none min-w-[32px] max-w-[32px] h-[34px] relative">
                                         <div v-if="getRosterSymbol(staff.id, d.dateStr)" :style="getSymbolStyle(getRosterSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm active:scale-95 pointer-events-none z-10 relative overflow-hidden">
                                             <template v-if="getSymbolObj(getRosterSymbol(staff.id, d.dateStr))?.half">
@@ -339,7 +339,7 @@
                                             <template v-else>{{ getRosterSymbol(staff.id, d.dateStr) }}</template>
                                         </div>
                                         <div v-else-if="getRequestSymbol(staff.id, d.dateStr)" class="w-full h-full rounded border border-dashed border-amber-400 bg-amber-50/70 flex items-center justify-center text-[10px] font-bold text-amber-800 pointer-events-none z-10 relative">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
-                                        <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-extrabold shadow-md z-20 border border-white pointer-events-none" :class="isMismatch(staff.id, d.dateStr) ? 'bg-rose-600 text-white ring-2 ring-rose-400 animate-pulse' : 'bg-emerald-600 text-white'"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
+                                        <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-extrabold shadow-md z-20 border border-white pointer-events-none" :class="isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-400 text-amber-950 ring-2 ring-amber-300' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-600 text-white ring-2 ring-rose-400 animate-pulse' : 'bg-emerald-600 text-white')"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
                                     </td>
                                     
                                     <td class="border-b border-l-2 border-r border-slate-200 bg-amber-50/40 font-bold text-amber-950 p-0.5 align-middle text-[11px]">{{ getStaffCategoryCount(staff.id, 'day') }}</td>
@@ -1350,6 +1350,7 @@
                     { code: '‥', bg: '#fef3c7', text: '#92400e' },
                     { code: '委', bg: '#e0f2fe', text: '#075985' },
                     { code: '研', bg: '#ccfbf1', text: '#115e59' },
+                    { code: '出', bg: '#fce7f3', text: '#9d174d' },
                     { code: '休', bg: '#d1fae5', text: '#065f46' },
                     { code: '年', bg: '#bae6fd', text: '#0369a1' }
                 ]);
@@ -1533,7 +1534,11 @@
                     if (cat === 'off_hol' && (sym.category === 'off_hol' || sym.code === '◎')) return 1;
                     return sym.category === cat ? 1 : 0;
                 };
-                const getRequestSymbolStyle = (c) => { if (c === '休') return { backgroundColor: '#d1fae5', color: '#065f46' }; const s = getSymbolObj(c); return s ? { backgroundColor: s.bg, color: s.text } : { backgroundColor: '#fef3c7', color: '#92400e' }; };
+                const getRequestSymbolStyle = (c) => {
+                    if (c === '休') return { backgroundColor: '#d1fae5', color: '#065f46' };
+                    const s = getSymbolObj(c) || requestPresetSymbols.find(p => p.code === c);
+                    return s ? { backgroundColor: s.bg, color: s.text } : { backgroundColor: '#fef3c7', color: '#92400e' };
+                };
                 const getTeamColor = (t) => teamColors[t] || { dot: '#94a3b8', name: '不明' };
                 const getRosterSymbol = (id, dStr) => rosterData[id]?.[dStr] || '';
                 const getRequestSymbol = (id, dStr) => requestData[id]?.[dStr] || '';
@@ -1592,9 +1597,19 @@
                 const requestCellDblClicked = (id, ds) => { if (requestData[id]) { delete requestData[id][ds]; autoSave(); } };
                 const selectSymbol = (c) => selectedSymbol.value = c;
 
+                const isPartialMatch = (id, ds) => {
+                    const req = getRequestSymbol(id, ds), ros = getRosterSymbol(id, ds);
+                    if (!req || !ros) return false;
+                    if (!['委', '研', '出'].includes(req)) return false;
+                    const sym = getSymbolObj(ros);
+                    if (!sym || !sym.half) return false;
+                    return sym.half.am?.label === req || sym.half.pm?.label === req;
+                };
+
                 const isMismatch = (id, ds) => {
                     const req = getRequestSymbol(id, ds), ros = getRosterSymbol(id, ds);
                     if (!req || !ros) return false;
+                    if (isPartialMatch(id, ds)) return false;
                     if (req === '休') return !['off_pub','off_paid','off_hol','off_holiday'].includes(getSymbolObj(ros)?.category);
                     return req !== ros;
                 };
@@ -2865,7 +2880,7 @@
                 return {
                     activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
