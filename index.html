@@ -1329,6 +1329,7 @@
                     { id: 's_hol', code: '◎', name: '祝休', bg: '#f3e8ff', text: '#6b21a8', category: 'off_hol', page: 0 },
                     { id: 's_comm', code: '委', name: '委員会', bg: '#e0f2fe', text: '#075985', category: 'committee', page: 0 },
                     { id: 's_train', code: '研', name: '研修', bg: '#ccfbf1', text: '#115e59', category: 'training', page: 0 },
+                    { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0 },
                     { id: 's_sum1', code: '夏1', name: '夏休1', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
                     { id: 's_sum2', code: '夏2', name: '夏休2', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
                     { id: 's_sum3', code: '夏3', name: '夏休3', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
@@ -1524,6 +1525,7 @@
                 const getSymbolCategoryWeight = (sym, cat) => {
                     if (!sym) return 0;
                     if (sym.half) {
+                        if (cat === 'day') return 0;
                         let w = 0;
                         if (sym.half.am?.cat === cat) w += 0.5;
                         if (sym.half.pm?.cat === cat) w += 0.5;
@@ -1925,6 +1927,12 @@
 
                     if (Array.isArray(data.symbols)) {
                         const loadedSyms = data.symbols.map(s => ({ page: 0, ...s }));
+                        if (!loadedSyms.some(s => s.id === 's_trip' || s.code === '出')) {
+                            const trainIdx = loadedSyms.findIndex(s => s.code === '研');
+                            const tripSym = { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0 };
+                            if (trainIdx >= 0) loadedSyms.splice(trainIdx + 1, 0, tripSym);
+                            else loadedSyms.push(tripSym);
+                        }
                         ['夏1', '夏2', '夏3', '夏4', '夏5'].forEach((code, idx) => {
                             if (!loadedSyms.some(s => s.code === code)) {
                                 loadedSyms.push({
