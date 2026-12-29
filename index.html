@@ -1063,6 +1063,7 @@
                     <h2 class="font-bold text-slate-800 text-sm sm:text-base flex items-center mb-2"><i class="fa-solid fa-link-slash text-rose-500 mr-2"></i>禁止勤務組み合わせ (NGパターン)</h2>
                     <div class="flex flex-wrap items-center gap-2 bg-slate-50 p-2.5 rounded-lg border border-slate-200 mb-3">
                         <select v-model="newNgComboStaffId" class="border rounded px-2 py-1.5 text-xs font-bold outline-none bg-white"><option value="">対象: 全スタッフ</option><option v-for="s in staffList" :key="'ngcs-'+s.id" :value="s.id">{{ s.name }}</option></select>
+                        <select v-model="newNgComboLevel" class="border rounded px-2 py-1.5 text-xs font-bold outline-none bg-white"><option value="strict">絶対禁止</option><option value="soft">やむを得ない時は可能</option></select>
                         <select v-model.number="newNgComboLength" class="border rounded px-2 py-1.5 text-xs font-bold outline-none"><option :value="2">2日連続</option><option :value="3">3日連続</option></select>
                         <div class="flex items-center space-x-1.5">
                             <select v-model="newNgComboSymbols[0]" class="border rounded px-2 py-1.5 text-xs font-bold min-w-[100px] outline-none"><option value="">(1日目)</option><option v-for="g in groupOptions" :key="'c1g'+g.value" :value="g.value">{{ g.label }}</option><option v-for="s in symbols" :key="'c1s'+s.code" :value="s.code">{{ s.code }}</option></select>
@@ -1076,7 +1077,7 @@
                         <button @click="addNgCombo" class="px-3 py-1.5 bg-rose-600 hover:bg-rose-700 text-white font-bold rounded-lg text-xs shadow transition"><i class="fa-solid fa-plus mr-1"></i>追加</button>
                     </div>
                     <table class="w-full text-xs text-left border-collapse bg-white border border-slate-200">
-                        <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-2 w-10 text-center">No.</th><th class="p-2 w-32 border-l border-slate-200">対象</th><th class="p-2 border-l border-slate-200">禁止パターン</th><th class="p-2 w-10 text-center border-l border-slate-200">削除</th></tr></thead>
+                        <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-2 w-10 text-center">No.</th><th class="p-2 w-32 border-l border-slate-200">対象</th><th class="p-2 border-l border-slate-200">禁止パターン</th><th class="p-2 w-40 border-l border-slate-200">扱い</th><th class="p-2 w-10 text-center border-l border-slate-200">削除</th></tr></thead>
                         <tbody class="divide-y divide-slate-200">
                             <tr v-for="(entry, idx) in rules.ngCombos" :key="'ngc-'+idx" class="hover:bg-slate-50">
                                 <td class="p-2 font-mono text-slate-400 text-center">{{ idx + 1 }}</td>
@@ -1085,9 +1086,15 @@
                                     <span v-else class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold bg-slate-100 text-slate-600 border border-slate-200">全スタッフ</span>
                                 </td>
                                 <td class="p-2 font-bold border-l border-slate-200"><span v-for="(item, i) in getNgComboPattern(entry)" :key="'it-'+i" class="inline-flex items-center"><span class="px-2 py-1 bg-slate-100 border border-slate-300 rounded shadow-sm text-[11px]">{{ getComboSymbolName(item) }}</span><i v-if="i < getNgComboPattern(entry).length - 1" class="fa-solid fa-arrow-right mx-1.5 text-[10px] text-slate-400"></i></span></td>
+                                <td class="p-2 border-l border-slate-200">
+                                    <select :value="getNgComboLevel(entry)" @change="setNgComboLevel(idx, $event.target.value)" :class="getNgComboLevel(entry) === 'strict' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-amber-50 text-amber-800 border-amber-200'" class="border rounded px-1.5 py-1 text-[11px] font-bold outline-none w-full">
+                                        <option value="strict">絶対禁止</option>
+                                        <option value="soft">やむを得ない時は可能</option>
+                                    </select>
+                                </td>
                                 <td class="p-2 text-center border-l border-slate-200"><button @click="removeNgCombo(idx)" class="text-rose-600 hover:text-rose-800 transition"><i class="fa-solid fa-trash-can"></i></button></td>
                             </tr>
-                            <tr v-if="rules.ngCombos.length === 0"><td colspan="4" class="p-4 text-center text-slate-400">禁止パターンは設定されていません</td></tr>
+                            <tr v-if="rules.ngCombos.length === 0"><td colspan="5" class="p-4 text-center text-slate-400">禁止パターンは設定されていません</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -1437,6 +1444,7 @@
                 };
 
                 const newNgComboStaffId = ref('');
+                const newNgComboLevel = ref('strict');
                 const newNgComboLength = ref(2);
                 const newNgComboSymbols = reactive(['', '', '']);
                 const newStaffRule = reactive({ type1: 'role', val1: '看護（基礎）', type2: 'role', val2: '看護（基礎）', shiftScope: 'night' });
@@ -2381,6 +2389,37 @@
                         return cost;
                     };
 
+                    const relaxedLog = new Set();
+                    const wouldViolateNgCombo = (staffId, placements, levelFilter = 'all') => {
+                        const indices = Object.keys(placements).map(Number);
+                        if (indices.length === 0) return false;
+                        return rules.ngCombos.some(entry => {
+                            const targetStaffId = getNgComboStaffId(entry);
+                            if (targetStaffId && targetStaffId !== staffId) return false;
+                            const level = getNgComboLevel(entry);
+                            if (levelFilter === 'strict' && level !== 'strict') return false;
+                            const combo = getNgComboPattern(entry);
+                            const len = combo.length;
+                            if (len === 0) return false;
+                            for (const idx of indices) {
+                                const minStart = Math.max(0, idx - len + 1);
+                                const maxStart = Math.min(allDays.length - len, idx);
+                                for (let start = minStart; start <= maxStart; start++) {
+                                    let match = true;
+                                    for (let j = 0; j < len; j++) {
+                                        const pos = start + j;
+                                        const code = Object.prototype.hasOwnProperty.call(placements, pos)
+                                            ? placements[pos]
+                                            : rosterData[staffId]?.[allDays[pos].dateStr];
+                                        if (!matchSymbolOrGroup(code, combo[j])) { match = false; break; }
+                                    }
+                                    if (match) return true;
+                                }
+                            }
+                            return false;
+                        });
+                    };
+
                     if (autoGenConfig.ensureMonthlyWeekendOff) {
                         const weekendPairs = [];
                         for (let i = 0; i < curDays.length - 1; i++) { if (curDays[i].dayOfWeek === 6 && curDays[i + 1].dayOfWeek === 0) weekendPairs.push({ satIdx: i, sunIdx: i + 1, assignedCount: 0 }); }
@@ -2397,11 +2436,19 @@
                             weekendTargets.forEach((s) => {
                                 const hasWeekendOff = weekendPairs.some(wp => isOffShift(rosterData[s.id]?.[curDays[wp.satIdx].dateStr]) && isOffShift(rosterData[s.id]?.[curDays[wp.sunIdx].dateStr]));
                                 if (!hasWeekendOff) {
-                                    const availablePairs = weekendPairs.filter(wp => {
+                                    const baseAvailable = weekendPairs.filter(wp => {
                                         const prevFri = wp.satIdx > 0 ? curDays[wp.satIdx - 1] : null;
                                         if (prevFri && rosterData[s.id]?.[prevFri.dateStr] === '＜') return false;
                                         return !lockedCells[s.id][curDays[wp.satIdx].dateStr] && !lockedCells[s.id][curDays[wp.sunIdx].dateStr];
                                     });
+                                    const makeWpPlacements = (wp) => ({
+                                        [firstCurIdx + wp.satIdx]: curDays[wp.satIdx].isHoliday ? '◎' : '○',
+                                        [firstCurIdx + wp.sunIdx]: curDays[wp.sunIdx].isHoliday ? '◎' : '○'
+                                    });
+                                    let availablePairs = baseAvailable.filter(wp => !wouldViolateNgCombo(s.id, makeWpPlacements(wp), 'all'));
+                                    if (availablePairs.length === 0) {
+                                        availablePairs = baseAvailable.filter(wp => !wouldViolateNgCombo(s.id, makeWpPlacements(wp), 'strict'));
+                                    }
                                     if (availablePairs.length > 0) {
                                         availablePairs.sort((a, b) => a.assignedCount - b.assignedCount);
                                         const chosenWp = availablePairs[0];
@@ -2415,6 +2462,16 @@
                     }
 
                     // 夜勤（入り）配置
+                    const makeNightPlacements = (staffId, cIdx, allIdx) => {
+                        const pl = { [allIdx]: '＜' };
+                        if (cIdx + 1 < curDays.length) pl[allIdx + 1] = '＞';
+                        for (let r = 1; r <= autoGenConfig.restDaysAfterPostNight; r++) {
+                            if (cIdx + 1 + r < curDays.length && !rosterData[staffId][curDays[cIdx + 1 + r].dateStr]) {
+                                pl[allIdx + 1 + r] = '○';
+                            }
+                        }
+                        return pl;
+                    };
                     curDays.forEach((d, cIdx) => {
                         const ds = d.dateStr; const allIdx = firstCurIdx + cIdx;
                         const reqNight = getReqStaff(d).night;
@@ -2422,7 +2479,7 @@
                         let needed = reqNight - currentNightStaff.length;
 
                         while (needed > 0) {
-                            const candidates = activeNursingStaff.filter(s => {
+                            const baseCandidates = activeNursingStaff.filter(s => {
                                 if (s.canNight === false || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') || rosterData[s.id]?.[ds]) return false;
                                 if (getMonthNightCount(s.id) >= (s.maxNightPerMonth ?? autoGenConfig.defaultMaxNightCount)) return false;
                                 if (cIdx + 1 < curDays.length) { const nextExisting = rosterData[s.id]?.[curDays[cIdx + 1].dateStr]; if (nextExisting && nextExisting !== '＞') return false; }
@@ -2438,9 +2495,16 @@
                                 if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
                                 return true;
                             });
+                            let candidates = baseCandidates.filter(s => !wouldViolateNgCombo(s.id, makeNightPlacements(s.id, cIdx, allIdx), 'all'));
+                            let usedSoftNg = false;
+                            if (candidates.length === 0) {
+                                candidates = baseCandidates.filter(s => !wouldViolateNgCombo(s.id, makeNightPlacements(s.id, cIdx, allIdx), 'strict'));
+                                if (candidates.length > 0) usedSoftNg = true;
+                            }
                             if (candidates.length === 0) break;
                             candidates.sort((a, b) => getNightCandidateCost(a, d, allIdx, currentNightStaff) - getNightCandidateCost(b, d, allIdx, currentNightStaff));
                             const chosen = candidates[0];
+                            if (usedSoftNg) relaxedLog.add('やむを得ない夜勤配置のため、「やむを得ない時は可能」のNGパターンを一部許容しました');
                             setShiftInCurrentMonth(chosen.id, ds, '＜'); currentNightStaff.push(chosen);
                             if (cIdx + 1 < curDays.length) setShiftInCurrentMonth(chosen.id, curDays[cIdx + 1].dateStr, '＞');
                             for (let r = 1; r <= autoGenConfig.restDaysAfterPostNight; r++) {
@@ -2467,19 +2531,26 @@
                         let currentMid = activeNursingStaff.filter(s => rosterData[s.id]?.[ds] === '中');
                         let neededMid = reqCfg.mid - currentMid.length;
                         while (neededMid > 0) {
-                            const midCandidates = activeNursingStaff.filter(s => {
+                            const baseMidCandidates = activeNursingStaff.filter(s => {
                                 if (s.canMid === false || rosterData[s.id]?.[ds] || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
                                 if (autoGenConfig.enforceForwardRotation && cIdx + 1 < curDays.length && rosterData[s.id]?.[curDays[cIdx + 1].dateStr] === '‥') return false;
                                 const st4w = get4WeekPublicOffStats(s.id, ds);
                                 if (st4w.unassignedCurrentMonthDays <= st4w.remainingNeeded) return false;
                                 return true;
                             });
+                            let midCandidates = baseMidCandidates.filter(s => !wouldViolateNgCombo(s.id, { [allIdx]: '中' }, 'all'));
+                            let usedSoftMidNg = false;
+                            if (midCandidates.length === 0) {
+                                midCandidates = baseMidCandidates.filter(s => !wouldViolateNgCombo(s.id, { [allIdx]: '中' }, 'strict'));
+                                if (midCandidates.length > 0) usedSoftMidNg = true;
+                            }
                             if (midCandidates.length === 0) break;
                             midCandidates.sort((a, b) => {
                                 const diffMid = getStaffCategoryCount(a.id, 'mid') - getStaffCategoryCount(b.id, 'mid');
                                 if (diffMid !== 0) return diffMid;
                                 return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
                             });
+                            if (usedSoftMidNg) relaxedLog.add('やむを得ない中勤配置のため、「やむを得ない時は可能」のNGパターンを一部許容しました');
                             setShiftInCurrentMonth(midCandidates[0].id, ds, '中');
                             neededMid--;
                         }
@@ -2527,20 +2598,38 @@
                             const violatesForward = autoGenConfig.enforceForwardRotation && (prevShift === '中' || prevShift === '＞');
                             const st4w = get4WeekPublicOffStats(s.id, ds); const mustTakeOffFor4W = st4w.remainingNeeded > 0 && st4w.unassignedCurrentMonthDays <= st4w.remainingNeeded;
 
+                            const offCode = d.isHoliday ? '◎' : '○';
+                            let chosen = offCode;
                             if (d.isHoliday) {
-                                if (neededDay > 0 && !violatesForward && !mustTakeOffFor4W) { setShiftInCurrentMonth(s.id, ds, '‥'); neededDay--; } 
-                                else setShiftInCurrentMonth(s.id, ds, '◎');
+                                chosen = (neededDay > 0 && !violatesForward && !mustTakeOffFor4W) ? '‥' : offCode;
                             } else {
-                                if (mustTakeOffFor4W || violatesForward) setShiftInCurrentMonth(s.id, ds, '○');
-                                else if (neededDay > 0) { setShiftInCurrentMonth(s.id, ds, '‥'); neededDay--; } 
-                                else if (st4w.remainingNeeded > 0) setShiftInCurrentMonth(s.id, ds, '○');
-                                else setShiftInCurrentMonth(s.id, ds, '‥');
+                                if (mustTakeOffFor4W || violatesForward) chosen = offCode;
+                                else if (neededDay > 0) chosen = '‥';
+                                else if (st4w.remainingNeeded > 0) chosen = offCode;
+                                else chosen = '‥';
                             }
+
+                            const alt = (chosen === '‥') ? offCode : '‥';
+                            if (wouldViolateNgCombo(s.id, { [allIdx]: chosen }, 'all')) {
+                                if (!wouldViolateNgCombo(s.id, { [allIdx]: alt }, 'all')) {
+                                    chosen = alt;
+                                } else if (wouldViolateNgCombo(s.id, { [allIdx]: chosen }, 'strict')) {
+                                    if (!wouldViolateNgCombo(s.id, { [allIdx]: alt }, 'strict')) {
+                                        chosen = alt;
+                                        relaxedLog.add('やむを得ない配置のため、「やむを得ない時は可能」のNGパターンを一部許容しました');
+                                    } else {
+                                        relaxedLog.add('絶対禁止のNGパターンを回避できるシフトが見つかりませんでした（要手動確認）');
+                                    }
+                                } else {
+                                    relaxedLog.add('やむを得ない配置のため、「やむを得ない時は可能」のNGパターンを一部許容しました');
+                                }
+                            }
+                            setShiftInCurrentMonth(s.id, ds, chosen);
+                            if (chosen === '‥') neededDay--;
                         });
                     });
 
                     // ================= 反復修正フェーズ（夜勤人数 → 土日祝人数の厳密化） =================
-                    const relaxedLog = new Set();
                     const isWeekendOrHoliday = (d) => d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
                     const countDayWork = (ds) => activeNursingStaff.filter(s => getSymbolObj(rosterData[s.id]?.[ds])?.category === 'day').length;
 
@@ -2573,6 +2662,20 @@
 
                             for (let tier = 0; tier <= 2 && currentNightStaff.length < reqNight; tier++) {
                                 while (currentNightStaff.length < reqNight) {
+                                    const makeRepairNightPlacements = (s) => {
+                                        const pl = { [allIdx]: '＜' };
+                                        if (cIdx + 1 < curDays.length && !lockedCells[s.id][curDays[cIdx + 1].dateStr]) {
+                                            pl[allIdx + 1] = '＞';
+                                        }
+                                        if (cIdx + 2 < curDays.length && autoGenConfig.restDaysAfterPostNight >= 1) {
+                                            const restDs = curDays[cIdx + 2].dateStr;
+                                            if (!lockedCells[s.id][restDs] && rosterData[s.id]?.[restDs] !== '＜' && rosterData[s.id]?.[restDs] !== '＞') {
+                                                pl[allIdx + 2] = curDays[cIdx + 2].isHoliday ? '◎' : '○';
+                                            }
+                                        }
+                                        return pl;
+                                    };
+                                    const ngLevelFilter = tier === 0 ? 'all' : 'strict';
                                     const candidates = activeNursingStaff.filter(s => {
                                         if (s.canNight === false || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
                                         if (lockedCells[s.id][ds] || rosterData[s.id]?.[ds] === '＜' || rosterData[s.id]?.[ds] === '＞') return false;
@@ -2590,11 +2693,13 @@
                                         } else if (tier === 1) {
                                             if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
                                         }
+                                        if (wouldViolateNgCombo(s.id, makeRepairNightPlacements(s), ngLevelFilter)) return false;
                                         return true;
                                     });
                                     if (candidates.length === 0) break;
                                     candidates.sort((a, b) => getNightCandidateCost(a, d, allIdx, currentNightStaff) - getNightCandidateCost(b, d, allIdx, currentNightStaff));
                                     const chosen = candidates[0];
+                                    const hitSoftNg = tier >= 1 && wouldViolateNgCombo(chosen.id, makeRepairNightPlacements(chosen), 'all');
                                     setShiftInCurrentMonth(chosen.id, ds, '＜');
                                     if (cIdx + 1 < curDays.length) {
                                         const nextDs = curDays[cIdx + 1].dateStr;
@@ -2607,6 +2712,7 @@
                                         }
                                     }
                                     if (tier >= 1) relaxedLog.add('夜勤人数確保のため、一部スタッフの月間夜勤上限または連勤制限を緩和しました');
+                                    if (hitSoftNg) relaxedLog.add('夜勤人数確保のため、「やむを得ない時は可能」のNGパターンを一部許容しました');
                                     if (tier >= 2) relaxedLog.add('夜勤人数確保のため、一部NGペアまたは連続夜勤制限を緩和しました');
                                     currentNightStaff = activeNursingStaff.filter(s => rosterData[s.id]?.[ds] === '＜');
                                     changedInLoop = true;
@@ -2622,24 +2728,31 @@
                             let currentDayCount = countDayWork(ds);
 
                             while (currentDayCount > reqDay) {
-                                const removable = activeNursingStaff.filter(s =>
+                                const offCode = d.isHoliday ? '◎' : '○';
+                                const baseRemovable = activeNursingStaff.filter(s =>
                                     !lockedCells[s.id][ds] &&
                                     rosterData[s.id]?.[ds] === '‥' &&
                                     !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')
-                                ).sort((a, b) => {
+                                );
+                                let removable = baseRemovable.filter(s => !wouldViolateNgCombo(s.id, { [allIdx]: offCode }, 'all'));
+                                if (removable.length === 0) {
+                                    removable = baseRemovable.filter(s => !wouldViolateNgCombo(s.id, { [allIdx]: offCode }, 'strict'));
+                                }
+                                removable.sort((a, b) => {
                                     const remA = get4WeekPublicOffStats(a.id, ds).remainingNeeded;
                                     const remB = get4WeekPublicOffStats(b.id, ds).remainingNeeded;
                                     if (remA !== remB) return remB - remA;
                                     return getConsecWorkBefore(b.id, allIdx) - getConsecWorkBefore(a.id, allIdx);
                                 });
                                 if (removable.length === 0) break;
-                                setShiftInCurrentMonth(removable[0].id, ds, d.isHoliday ? '◎' : '○');
+                                setShiftInCurrentMonth(removable[0].id, ds, offCode);
                                 currentDayCount = countDayWork(ds);
                                 changedInLoop = true;
                             }
 
                             for (let tier = 0; tier <= 1 && currentDayCount < reqDay; tier++) {
                                 while (currentDayCount < reqDay) {
+                                    const ngLevelFilter = tier === 0 ? 'all' : 'strict';
                                     const candidates = activeNursingStaff.filter(s => {
                                         if (lockedCells[s.id][ds] || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
                                         const curCode = rosterData[s.id]?.[ds];
@@ -2650,6 +2763,7 @@
                                         if (tier === 0) {
                                             if (getConsecWorkBefore(s.id, allIdx) + 1 + getConsecWorkAfter(s.id, allIdx) > rules.maxConsecutiveWorkDays) return false;
                                         }
+                                        if (wouldViolateNgCombo(s.id, { [allIdx]: '‥' }, ngLevelFilter)) return false;
                                         return true;
                                     }).sort((a, b) => {
                                         const offDiff = getMonthTotalOffCount(b.id) - getMonthTotalOffCount(a.id);
@@ -2657,8 +2771,10 @@
                                         return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
                                     });
                                     if (candidates.length === 0) break;
+                                    const hitSoftNg = tier >= 1 && wouldViolateNgCombo(candidates[0].id, { [allIdx]: '‥' }, 'all');
                                     setShiftInCurrentMonth(candidates[0].id, ds, '‥');
                                     if (tier === 1) relaxedLog.add('土日祝の日勤人数確保のため、一部スタッフの連続勤務上限または公休数を緩和しました');
+                                    if (hitSoftNg) relaxedLog.add('土日祝の日勤人数確保のため、「やむを得ない時は可能」のNGパターンを一部許容しました');
                                     currentDayCount = countDayWork(ds);
                                     changedInLoop = true;
                                 }
@@ -2821,13 +2937,27 @@
                 
                 const getNgComboPattern = (entry) => Array.isArray(entry) ? entry : (Array.isArray(entry?.pattern) ? entry.pattern : []);
                 const getNgComboStaffId = (entry) => Array.isArray(entry) ? '' : (entry?.staffId || '');
+                const getNgComboLevel = (entry) => Array.isArray(entry) ? 'strict' : (entry?.level === 'soft' ? 'soft' : 'strict');
+                const setNgComboLevel = (idx, level) => {
+                    const entry = rules.ngCombos[idx];
+                    if (!entry) return;
+                    const normalized = level === 'soft' ? 'soft' : 'strict';
+                    if (Array.isArray(entry)) {
+                        rules.ngCombos[idx] = { staffId: '', pattern: entry, level: normalized };
+                    } else {
+                        entry.level = normalized;
+                    }
+                    autoSave();
+                };
                 const addNgCombo = () => {
                     const cb = newNgComboSymbols.slice(0, newNgComboLength.value).filter(x => x);
                     if (cb.length === newNgComboLength.value) {
                         const staffId = newNgComboStaffId.value;
-                        rules.ngCombos.push(staffId ? { staffId, pattern: cb } : cb);
+                        const level = newNgComboLevel.value === 'soft' ? 'soft' : 'strict';
+                        rules.ngCombos.push((!staffId && level === 'strict') ? cb : { staffId, pattern: cb, level });
                         autoSave();
-                        showToast(staffId ? `${getStaffNameById(staffId)} のNGパターンを追加しました` : 'NGパターンを追加しました');
+                        const levelLabel = level === 'soft' ? '（やむを得ない時は可能）' : '（絶対禁止）';
+                        showToast(staffId ? `${getStaffNameById(staffId)} のNGパターン${levelLabel}を追加しました` : `NGパターン${levelLabel}を追加しました`);
                     }
                 };
                 const removeNgCombo = (i) => { rules.ngCombos.splice(i, 1); autoSave(); };
@@ -2886,9 +3016,9 @@
                 });
 
                 return {
-                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
+                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
