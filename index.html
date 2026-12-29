@@ -2484,7 +2484,7 @@
                             neededMid--;
                         }
 
-                        let currentDay = activeNursingStaff.filter(s => ['‥', '委', '研'].includes(rosterData[s.id]?.[ds]));
+                        let currentDay = activeNursingStaff.filter(s => getSymbolObj(rosterData[s.id]?.[ds])?.category === 'day');
                         let neededDay = reqCfg.day - currentDay.length;
                         const unassigned = activeNursingStaff.filter(s => !rosterData[s.id]?.[ds]);
 
@@ -2542,7 +2542,7 @@
                     // ================= 反復修正フェーズ（夜勤人数 → 土日祝人数の厳密化） =================
                     const relaxedLog = new Set();
                     const isWeekendOrHoliday = (d) => d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
-                    const countDayWork = (ds) => activeNursingStaff.filter(s => ['‥', '委', '研'].includes(rosterData[s.id]?.[ds])).length;
+                    const countDayWork = (ds) => activeNursingStaff.filter(s => getSymbolObj(rosterData[s.id]?.[ds])?.category === 'day').length;
 
                     const MAX_REPAIR_LOOPS = 6;
                     for (let loop = 0; loop < MAX_REPAIR_LOOPS; loop++) {
