@@ -51,12 +51,12 @@
 
         [v-cloak] { display: none !important; }
 
-        /* 土曜・日曜祝日の内側両脇の細い縦ライン */
+        /* 土曜・日曜祝日の薄い背景色（両サイドラインなし） */
         .col-sat-inner {
-            box-shadow: inset 1.5px 0 0 rgba(59, 130, 246, 0.55), inset -1.5px 0 0 rgba(59, 130, 246, 0.55);
+            background-color: rgba(224, 242, 254, 0.55);
         }
         .col-hol-inner {
-            box-shadow: inset 1.5px 0 0 rgba(244, 63, 94, 0.55), inset -1.5px 0 0 rgba(244, 63, 94, 0.55);
+            background-color: rgba(255, 228, 230, 0.55);
         }
 
         @media print {
@@ -329,7 +329,7 @@
                                     
                                     <td v-for="d in daysInMonth" :key="'c-'+staff.id+'-'+d.dateStr"
                                         @mousedown="startPaint($event, staff.id, d.dateStr)" @mouseenter="onCellMouseEnter($event, staff.id, d.dateStr)" @click="cellClicked(staff.id, d.dateStr)" @dblclick="cellDblClicked(staff.id, d.dateStr)"
-                                        :class="[d.isCurrentMonth ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':''), d.is4WeekThick ? 'border-r-2 border-r-slate-800' : 'border-r border-slate-200', isRuleCheckActive && ruleViolations[staff.id]?.[d.dateStr] ? 'bg-fuchsia-100 ring-2 ring-fuchsia-600 font-bold z-10 relative' : '', isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-100 ring-2 ring-amber-400 font-bold z-10 relative' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-100 ring-2 ring-rose-500 font-bold z-10 relative' : '')]"
+                                        :class="[d.isCurrentMonth ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':''), d.is4WeekThick ? 'border-r-2 border-r-slate-800' : 'border-r border-slate-200', isRuleCheckActive && ruleViolations[staff.id]?.[d.dateStr] ? 'bg-fuchsia-100 ring-2 ring-fuchsia-600 font-bold z-10 relative' : '', isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-50/70 ring-1 ring-amber-300 font-bold z-10 relative' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-50/70 ring-1 ring-rose-300 font-bold z-10 relative' : '')]"
                                         class="p-0.5 border-b align-middle select-none min-w-[32px] max-w-[32px] h-[34px] relative">
                                         <div v-if="getRosterSymbol(staff.id, d.dateStr)" :style="getSymbolStyle(getRosterSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm active:scale-95 pointer-events-none z-10 relative overflow-hidden">
                                             <template v-if="getSymbolObj(getRosterSymbol(staff.id, d.dateStr))?.half">
@@ -339,7 +339,7 @@
                                             <template v-else>{{ getRosterSymbol(staff.id, d.dateStr) }}</template>
                                         </div>
                                         <div v-else-if="getRequestSymbol(staff.id, d.dateStr)" class="w-full h-full rounded border border-dashed border-amber-400 bg-amber-50/70 flex items-center justify-center text-[10px] font-bold text-amber-800 pointer-events-none z-10 relative">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
-                                        <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-extrabold shadow-md z-20 border border-white pointer-events-none" :class="isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-400 text-amber-950 ring-2 ring-amber-300' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-600 text-white ring-2 ring-rose-400 animate-pulse' : 'bg-emerald-600 text-white')"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
+                                        <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-bold shadow-sm z-20 border pointer-events-none" :class="isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-100/95 text-amber-800 border-amber-300' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-100/95 text-rose-700 border-rose-300' : 'bg-emerald-100/90 text-emerald-700 border-emerald-200')"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
                                     </td>
                                     
                                     <td class="border-b border-l-2 border-r border-slate-200 bg-amber-50/40 font-bold text-amber-950 p-0.5 align-middle text-[11px]">{{ getStaffCategoryCount(staff.id, 'day') }}</td>
@@ -385,15 +385,35 @@
             <!-- ================= TAB 2: REQUESTS ================= -->
             <div v-show="activeTab === 'requests'" class="flex-1 flex flex-col space-y-2.5 h-full min-h-0">
                 <div class="bg-white p-3 rounded-xl shadow-sm border border-slate-200 flex flex-col md:flex-row items-start md:items-center justify-between gap-2.5 shrink-0">
-                    <div>
-                        <h2 class="font-bold text-slate-800 text-sm sm:text-base">休暇・勤務希望入力</h2>
-                        <p class="text-[11px] text-slate-500">「休」希望は公休・年休・祝休のいずれかが割り当てられれば不一致になりません。</p>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <div class="flex items-center space-x-1 bg-slate-50 p-1 rounded-xl border border-slate-200">
+                            <button @click="changeMonth(-1)" class="p-1.5 sm:p-2 rounded-lg hover:bg-slate-200 text-slate-700 transition"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+                            <div class="text-sm sm:text-base font-bold text-slate-800 min-w-[120px] text-center">{{ currentYear }}年 {{ currentMonth }}月</div>
+                            <button @click="changeMonth(1)" class="p-1.5 sm:p-2 rounded-lg hover:bg-slate-200 text-slate-700 transition"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+                        </div>
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-sm sm:text-base">休暇・勤務希望入力</h2>
+                            <p class="text-[11px] text-slate-500">「休」希望は公休・年休・祝休のいずれかが割り当てられれば不一致になりません。</p>
+                        </div>
                     </div>
                     <div class="flex items-center space-x-1.5 bg-slate-50 p-1.5 rounded-lg border border-slate-200 overflow-x-auto max-w-full">
                         <span class="text-xs font-bold text-slate-500 mr-1 shrink-0">スタンプ:</span>
                         <button v-for="sym in requestPresetSymbols" :key="'req-'+sym.code" @click="selectedRequestSymbol = (selectedRequestSymbol === sym.code ? '' : sym.code)" :style="{ backgroundColor: sym.bg, color: sym.text }" :class="selectedRequestSymbol === sym.code ? 'ring-2 ring-indigo-600 font-black shadow scale-105' : 'opacity-80 hover:opacity-100'" class="px-2.5 py-1 rounded text-xs font-bold transition border border-slate-300 shrink-0">{{ sym.code }}</button>
                         <button @click="selectedRequestSymbol = ''" :class="selectedRequestSymbol === '' ? 'bg-slate-700 text-white' : 'bg-slate-200 text-slate-600'" class="px-2 py-1 rounded text-xs font-bold transition shrink-0 ml-1">消去</button>
-                        <button @click="askClearRequests" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded text-xs font-bold transition border border-rose-300 flex items-center ml-2"><i class="fa-solid fa-trash-can mr-1 text-rose-600"></i>希望全消去</button>
+                        <button @click="showFloatingStamp = !showFloatingStamp" :class="showFloatingStamp ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700'" class="px-2.5 py-1 rounded text-xs font-bold transition shrink-0 flex items-center ml-1"><i class="fa-solid fa-up-down-left-right mr-1"></i>フロート</button>
+                        <button @click="askClearRequests" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded text-xs font-bold transition border border-rose-300 flex items-center ml-2 shrink-0"><i class="fa-solid fa-trash-can mr-1 text-rose-600"></i>希望全消去</button>
+                    </div>
+                </div>
+
+                <!-- 希望入力用フローティングスタンプパレット -->
+                <div v-if="showFloatingStamp" :style="{ left: floatingPos.x + 'px', top: floatingPos.y + 'px' }" class="fixed z-[60] bg-white/95 backdrop-blur-md rounded-2xl shadow-2xl border border-indigo-200 p-2.5 w-60 select-none touch-none no-print">
+                    <div @mousedown="startDrag" @touchstart="startDrag" class="bg-indigo-950 text-white px-2.5 py-1.5 rounded-xl cursor-move flex items-center justify-between text-xs font-bold mb-2 shadow-inner">
+                        <div class="flex items-center space-x-1.5"><i class="fa-solid fa-grip-vertical text-indigo-400"></i><span>希望スタンプ</span></div>
+                        <button @click="showFloatingStamp = false" class="hover:text-rose-300 p-0.5 ml-1"><i class="fa-solid fa-xmark"></i></button>
+                    </div>
+                    <div class="grid grid-cols-3 gap-1.5 p-0.5">
+                        <button v-for="sym in requestPresetSymbols" :key="'freq-'+sym.code" @click="selectedRequestSymbol = (selectedRequestSymbol === sym.code ? '' : sym.code)" :style="{ backgroundColor: sym.bg, color: sym.text }" :class="selectedRequestSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 h-[32px] flex items-center justify-center">{{ sym.code }}</button>
+                        <button @click="selectedRequestSymbol = ''" :class="selectedRequestSymbol === '' ? 'bg-slate-800 text-white' : 'bg-slate-200 text-slate-700'" class="py-1.5 rounded-lg text-xs font-bold transition col-span-3 mt-1">選択解除 (消去モード)</button>
                     </div>
                 </div>
                 <div class="bg-white rounded-xl shadow-sm border border-slate-200 flex-1 relative min-h-0">
@@ -1113,7 +1133,7 @@
                     </div>
                     <div class="overflow-x-auto flex-1">
                         <table class="w-full text-xs text-left border-collapse border border-slate-200 bg-white">
-                            <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-1.5 text-center">順序</th><th class="p-1.5 text-center border-l border-slate-200">見本</th><th class="p-1.5 border-l border-slate-200">記号</th><th class="p-1.5 text-center border-l border-slate-200">ページ</th><th class="p-1.5 border-l border-slate-200">名称</th><th class="p-1.5 border-l border-slate-200">背景色</th><th class="p-1.5 border-l border-slate-200">文字色</th><th class="p-1.5 border-l border-slate-200">集計区分</th><th class="p-1.5 text-center border-l border-slate-200">削除</th></tr></thead>
+                            <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-1.5 text-center">順序</th><th class="p-1.5 text-center border-l border-slate-200">見本</th><th class="p-1.5 border-l border-slate-200">記号</th><th class="p-1.5 text-center border-l border-slate-200">ページ</th><th class="p-1.5 border-l border-slate-200">名称</th><th class="p-1.5 border-l border-slate-200">配色（おすすめ色 / 詳細設定）</th><th class="p-1.5 border-l border-slate-200">集計区分</th><th class="p-1.5 text-center border-l border-slate-200">削除</th></tr></thead>
                             <tbody class="divide-y divide-slate-200">
                                 <tr v-for="(sym, symIdx) in symbols" :key="'sym-'+sym.id" class="hover:bg-slate-50 transition-colors">
                                     <td class="p-1.5 text-center align-middle"><div class="flex items-center justify-center space-x-1"><button @click="moveSymbolUp(symIdx)" :disabled="symIdx === 0" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-up"></i></button><button @click="moveSymbolDown(symIdx)" :disabled="symIdx === symbols.length - 1" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-down"></i></button></div></td>
@@ -1134,8 +1154,18 @@
                                         </select>
                                     </td>
                                     <td class="p-1.5 align-middle border-l border-slate-200"><input type="text" v-model="sym.name" @change="autoSave" class="w-24 border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:border-indigo-400"></td>
-                                    <td class="p-1.5 align-middle border-l border-slate-200"><div class="flex items-center space-x-1"><input type="color" v-model="sym.bg" @change="autoSave" class="w-6 h-6 border-0 rounded p-0 cursor-pointer"><span class="text-[9px] font-mono text-slate-400">{{sym.bg}}</span></div></td>
-                                    <td class="p-1.5 align-middle border-l border-slate-200"><div class="flex items-center space-x-1"><input type="color" v-model="sym.text" @change="autoSave" class="w-6 h-6 border-0 rounded p-0 cursor-pointer"><span class="text-[9px] font-mono text-slate-400">{{sym.text}}</span></div></td>
+                                    <td class="p-1.5 align-middle border-l border-slate-200">
+                                        <div v-if="sym.half" class="text-[11px] text-slate-500">半日2色（斜線表示）</div>
+                                        <div v-else class="flex flex-wrap items-center gap-1.5">
+                                            <div class="flex flex-wrap items-center gap-1">
+                                                <button v-for="cp in symbolColorPresets" :key="cp.name" type="button" @click="applySymbolColorPreset(sym, cp)" :title="cp.name" :style="{ backgroundColor: cp.bg, color: cp.text }" :class="sym.bg.toLowerCase() === cp.bg.toLowerCase() && sym.text.toLowerCase() === cp.text.toLowerCase() ? 'ring-2 ring-indigo-600 scale-110' : 'hover:scale-110 opacity-90'" class="w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center text-[9px] font-black transition shadow-sm">あ</button>
+                                            </div>
+                                            <div class="flex items-center space-x-1 pl-1.5 border-l border-slate-200">
+                                                <label class="inline-flex items-center gap-0.5 text-[10px] text-slate-500 cursor-pointer" title="背景色を自由に調整"><span>背景</span><input type="color" v-model="sym.bg" @change="autoSave" class="w-5 h-5 border border-slate-300 rounded p-0 cursor-pointer"></label>
+                                                <label class="inline-flex items-center gap-0.5 text-[10px] text-slate-500 cursor-pointer" title="文字色を自由に調整"><span>文字</span><input type="color" v-model="sym.text" @change="autoSave" class="w-5 h-5 border border-slate-300 rounded p-0 cursor-pointer"></label>
+                                            </div>
+                                        </div>
+                                    </td>
                                     <td class="p-1.5 align-middle border-l border-slate-200">
                                         <select v-model="sym.category" @change="autoSave" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 outline-none">
                                             <option value="day">日勤グループ</option><option value="mid">中勤グループ</option><option value="night">入り(夜勤)</option><option value="post_night">明け</option><option value="committee">委員会</option><option value="training">研修</option><option value="off_pub">公休</option><option value="off_paid">年休(有休)</option><option value="off_hol">祝休</option><option value="off_holiday">汎用休日</option><option value="half">半日(0.5ずつ集計)</option><option value="none">対象外</option>
@@ -1315,6 +1345,26 @@
                     none: { dot: '#cbd5e1', name: 'なし' }
                 });
 
+                const symbolColorPresets = [
+                    { name: 'アンバー（日勤）', bg: '#fef3c7', text: '#92400e' },
+                    { name: 'イエロー（中勤）', bg: '#fef08a', text: '#713f12' },
+                    { name: 'インディゴ（夜勤）', bg: '#e0e7ff', text: '#3730a3' },
+                    { name: 'エメラルド（公休）', bg: '#d1fae5', text: '#065f46' },
+                    { name: 'スカイ（年休）', bg: '#bae6fd', text: '#0369a1' },
+                    { name: 'パープル（祝休）', bg: '#f3e8ff', text: '#6b21a8' },
+                    { name: 'ブルー（委員会）', bg: '#e0f2fe', text: '#075985' },
+                    { name: 'ティール（研修）', bg: '#ccfbf1', text: '#115e59' },
+                    { name: 'ピンク（出張）', bg: '#fce7f3', text: '#9d174d' },
+                    { name: 'オレンジ（夏休）', bg: '#ffedd5', text: '#c2410c' },
+                    { name: 'ローズ', bg: '#ffe4e6', text: '#9f1239' },
+                    { name: 'グレー', bg: '#f1f5f9', text: '#475569' }
+                ];
+                const applySymbolColorPreset = (sym, preset) => {
+                    sym.bg = preset.bg;
+                    sym.text = preset.text;
+                    autoSave();
+                };
+
                 const defaultHalfSymbols = [
                     { id: 's_half_dc', code: '‥/委', name: '日勤/委員会', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' } } },
                     { id: 's_half_cd', code: '委/‥', name: '委員会/日勤', bg: '#e0f2fe', text: '#075985', category: 'half', page: 2, half: { am: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
@@ -1330,7 +1380,7 @@
                     { id: 's_day', code: '‥', name: '日勤', bg: '#fef3c7', text: '#92400e', category: 'day', page: 0 },
                     { id: 's_mid', code: '中', name: '中勤', bg: '#fef08a', text: '#713f12', category: 'mid', page: 0 },
                     { id: 's_night', code: '＜', name: '入り', bg: '#e0e7ff', text: '#3730a3', category: 'night', page: 0 },
-                    { id: 's_post', code: '＞', name: '明け', bg: '#f1f5f9', text: '#475569', category: 'post_night', page: 0 },
+                    { id: 's_post', code: '＞', name: '明け', bg: '#e0e7ff', text: '#3730a3', category: 'post_night', page: 0 },
                     { id: 's_pub', code: '○', name: '公休', bg: '#d1fae5', text: '#065f46', category: 'off_pub', page: 0 },
                     { id: 's_paid', code: '年', name: '年休', bg: '#bae6fd', text: '#0369a1', category: 'off_paid', page: 0 },
                     { id: 's_hol', code: '◎', name: '祝休', bg: '#f3e8ff', text: '#6b21a8', category: 'off_hol', page: 0 },
@@ -1935,6 +1985,12 @@
 
                     if (Array.isArray(data.symbols)) {
                         const loadedSyms = data.symbols.map(s => ({ page: 0, ...s }));
+                        const nightSym = loadedSyms.find(s => s.id === 's_night' || s.category === 'night');
+                        const postSym = loadedSyms.find(s => s.id === 's_post' || s.category === 'post_night');
+                        if (nightSym && postSym && postSym.bg?.toLowerCase() === '#f1f5f9' && postSym.text?.toLowerCase() === '#475569') {
+                            postSym.bg = nightSym.bg;
+                            postSym.text = nightSym.text;
+                        }
                         if (!loadedSyms.some(s => s.id === 's_trip' || s.code === '出')) {
                             const trainIdx = loadedSyms.findIndex(s => s.code === '研');
                             const tripSym = { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0 };
@@ -3092,9 +3148,9 @@
                 });
 
                 return {
-                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
+                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, symbolColorPresets, requestPresetSymbols, staffList, rosterData, requestData, rules, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, applySymbolColorPreset, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
