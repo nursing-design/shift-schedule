@@ -1027,6 +1027,7 @@
                                         </div>
                                     </div>
                                     <div v-else class="text-[10px] text-slate-400">※現在は連続勤務上限のみで制御</div>
+                                    <div class="text-[10px] text-slate-500 pt-1 border-t border-slate-200/70">※公休間隔が取れない時は希望休（休）を自動で「年」へ振替し、それでも解消できない場合のみ祝休（◎）と他の公休（○）を入れ替えます</div>
                                 </div>
 
                                 <div class="p-2.5 bg-purple-50/50 rounded-xl border border-purple-200 space-y-1.5">
@@ -1104,6 +1105,7 @@
                                                 <span class="px-2 py-0.5 rounded-full border" :class="autoGenConfig.balanceDayTeams ? 'bg-sky-100 text-sky-800 border-sky-200' : 'bg-slate-100 text-slate-400 border-slate-200'">日勤各チーム平均化{{ autoGenConfig.balanceDayTeams ? '' : '(OFF)' }}</span>
                                                 <span class="px-2 py-0.5 rounded-full border" :class="autoGenConfig.balanceNightTeams ? 'bg-indigo-100 text-indigo-800 border-indigo-200' : 'bg-slate-100 text-slate-400 border-slate-200'">夜勤各チーム1人以上{{ autoGenConfig.balanceNightTeams ? '' : '(OFF)' }}</span>
                                                 <span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 border border-purple-200">代責優先配置</span>
+                                                <span class="px-2 py-0.5 rounded-full bg-teal-100 text-teal-800 border border-teal-200">翌月3日目までの希望考慮</span>
                                             </div>
                                         </div>
                                     </div>
@@ -2540,7 +2542,13 @@
                     const ymPrefix = `${ymKey}-`;
                     const curDays = allDays.filter(d => d.isCurrentMonth && d.dateStr.startsWith(ymPrefix));
                     const curDateSet = new Set(curDays.map(d => d.dateStr));
+                    const firstCurIdx = allDays.findIndex(d => d.isCurrentMonth);
+                    const lastCurIdx = firstCurIdx + curDays.length - 1;
+                    const nextMonthDays = allDays.slice(lastCurIdx + 1);
+                    const nextMonthDayMap = new Map(nextMonthDays.map(d => [d.dateStr, d]));
                     const lockedCells = {};
+                    const reqOffCells = {};
+                    const fixedManualCells = {};
                     const activeNursingStaff = staffList.filter(s => s.role !== '補助者');
 
                     // 学習モデルの準備（ON かつ 過去データがある場合のみ適用）
@@ -2556,32 +2564,147 @@
                         rosterData[staffId][ds] = code;
                         return true;
                     };
+                    const convertReqOffShift = (staffId, ds, newCode) => {
+                        if (!curDateSet.has(ds) || !reqOffCells[staffId]?.[ds]) return false;
+                        if (!['○', '年', '◎'].includes(newCode)) return false;
+                        if (!rosterData[staffId]) rosterData[staffId] = {};
+                        rosterData[staffId][ds] = newCode;
+                        return true;
+                    };
+                    const getEffectiveShift = (staffId, dayOrDs) => {
+                        const ds = typeof dayOrDs === 'string' ? dayOrDs : dayOrDs?.dateStr;
+                        if (!ds) return '';
+                        const ros = rosterData[staffId]?.[ds];
+                        if (ros) return ros;
+                        const nextD = nextMonthDayMap.get(ds);
+                        if (nextD) {
+                            const req = requestData[staffId]?.[ds];
+                            if (!req) return '';
+                            return req === '休' ? (nextD.isHoliday ? '◎' : '○') : req;
+                        }
+                        return '';
+                    };
 
                     activeNursingStaff.forEach(s => {
                         if (!rosterData[s.id]) rosterData[s.id] = {};
                         lockedCells[s.id] = {};
+                        reqOffCells[s.id] = {};
+                        fixedManualCells[s.id] = {};
                         curDays.forEach(d => {
                             const ds = d.dateStr; const req = requestData[s.id]?.[ds];
-                            if (req) { rosterData[s.id][ds] = req === '休' ? (d.isHoliday ? '◎' : '○') : req; lockedCells[s.id][ds] = true; } 
-                            else if (shouldOverwrite) { delete rosterData[s.id][ds]; } 
-                            else if (rosterData[s.id][ds]) { lockedCells[s.id][ds] = true; }
+                            if (req) {
+                                rosterData[s.id][ds] = req === '休' ? (d.isHoliday ? '◎' : '○') : req;
+                                lockedCells[s.id][ds] = true;
+                                if (req === '休') reqOffCells[s.id][ds] = true;
+                                else fixedManualCells[s.id][ds] = true;
+                            } else if (shouldOverwrite) {
+                                delete rosterData[s.id][ds];
+                            } else if (rosterData[s.id][ds]) {
+                                lockedCells[s.id][ds] = true;
+                                fixedManualCells[s.id][ds] = true;
+                            }
                         });
                     });
 
                     const isDayShift = (code) => getSymbolObj(code)?.category === 'day';
-                    const getConsecWorkBefore = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (isWorkShift(rosterData[staffId]?.[allDays[i].dateStr])) c++; else break; } return c; };
-                    const getConsecWorkAfter = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx + 1; i < allDays.length; i++) { if (isWorkShift(rosterData[staffId]?.[allDays[i].dateStr])) c++; else break; } return c; };
-                    const getConsecDayBefore = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (isDayShift(rosterData[staffId]?.[allDays[i].dateStr])) c++; else break; } return c; };
-                    const getConsecDayAfter = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx + 1; i < allDays.length; i++) { if (isDayShift(rosterData[staffId]?.[allDays[i].dateStr])) c++; else break; } return c; };
-                    const getDaysSinceLastPublicOff = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (isPublicOffShift(rosterData[staffId]?.[allDays[i].dateStr])) break; c++; } return c; };
+                    const getConsecWorkBefore = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (isWorkShift(getEffectiveShift(staffId, allDays[i]))) c++; else break; } return c; };
+                    const getConsecWorkAfter = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx + 1; i < allDays.length; i++) { if (isWorkShift(getEffectiveShift(staffId, allDays[i]))) c++; else break; } return c; };
+                    const getConsecDayBefore = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (isDayShift(getEffectiveShift(staffId, allDays[i]))) c++; else break; } return c; };
+                    const getConsecDayAfter = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx + 1; i < allDays.length; i++) { if (isDayShift(getEffectiveShift(staffId, allDays[i]))) c++; else break; } return c; };
+                    const hasPrevMonthRoster = (staffId) => firstCurIdx > 0 && allDays.slice(0, firstCurIdx).some(d => Boolean(rosterData[staffId]?.[d.dateStr]));
+                    const getDaysSinceLastPublicOff = (staffId, allDayIdx) => {
+                        let c = 0;
+                        const hasPrev = hasPrevMonthRoster(staffId);
+                        const minIdx = hasPrev ? 0 : firstCurIdx;
+                        let found = false;
+                        for (let i = allDayIdx - 1; i >= minIdx; i--) {
+                            if (isPublicOffShift(getEffectiveShift(staffId, allDays[i]))) { found = true; break; }
+                            c++;
+                        }
+                        if (!found && hasPrev && allDays.length > 0) {
+                            const baseDt = parseLocalDate(allDays[0].dateStr);
+                            for (let k = 1; k <= 10; k++) {
+                                const prevDt = new Date(baseDt.getFullYear(), baseDt.getMonth(), baseDt.getDate() - k);
+                                const prevDs = formatDateStr(prevDt);
+                                const code = rosterData[staffId]?.[prevDs];
+                                if (!code || isPublicOffShift(code)) break;
+                                c++;
+                            }
+                        }
+                        return c;
+                    };
+                    const getGapWithoutPublicOff = (staffId, targetAllIdx) => {
+                        const before = getDaysSinceLastPublicOff(staffId, targetAllIdx);
+                        let after = 0;
+                        for (let i = targetAllIdx + 1; i < allDays.length; i++) {
+                            const eff = getEffectiveShift(staffId, allDays[i]);
+                            if (i > lastCurIdx && !eff) break;
+                            if (isPublicOffShift(eff)) break;
+                            after++;
+                        }
+                        return before + 1 + after;
+                    };
+                    const findPublicOffGapViolations = (staffId, maxGap) => {
+                        const violations = [];
+                        const prevStreak = hasPrevMonthRoster(staffId) ? getDaysSinceLastPublicOff(staffId, firstCurIdx) : 0;
+                        let runLen = prevStreak;
+                        let runStartIdx = firstCurIdx - prevStreak;
+                        let curIndices = [];
+                        const flush = (endIdx) => {
+                            if (runLen > maxGap && curIndices.length > 0) {
+                                violations.push({ startIdx: runStartIdx, endIdx, len: runLen, curIndices: [...curIndices] });
+                            }
+                            runLen = 0;
+                            curIndices = [];
+                        };
+                        for (let i = firstCurIdx; i < allDays.length; i++) {
+                            const eff = getEffectiveShift(staffId, allDays[i]);
+                            if (i > lastCurIdx && !eff) { flush(i - 1); break; }
+                            if (isPublicOffShift(eff)) {
+                                flush(i - 1);
+                                runStartIdx = i + 1;
+                            } else {
+                                if (runLen === 0) runStartIdx = i;
+                                runLen++;
+                                if (i <= lastCurIdx) curIndices.push(i);
+                            }
+                        }
+                        flush(allDays.length - 1);
+                        return violations;
+                    };
+                    const effectivePublicOffGapLimit = autoGenConfig.enableMaxOffInterval
+                        ? Math.max(1, Number(autoGenConfig.maxOffIntervalDays) || 5)
+                        : Math.max(rules.maxConsecutiveWorkDays || 5, 6);
+                    const violatesNextMonthForNight = (s, allIdx) => {
+                        if (allIdx + 1 > lastCurIdx && allIdx + 1 < allDays.length) {
+                            const nextEff = getEffectiveShift(s.id, allDays[allIdx + 1]);
+                            if (nextEff && nextEff !== '＞') return true;
+                        }
+                        for (let r = 1; r <= autoGenConfig.restDaysAfterPostNight; r++) {
+                            const rIdx = allIdx + 1 + r;
+                            if (rIdx > lastCurIdx && rIdx < allDays.length) {
+                                const restEff = getEffectiveShift(s.id, allDays[rIdx]);
+                                if (restEff && isWorkShift(restEff)) return true;
+                            }
+                        }
+                        if (allIdx + 2 > lastCurIdx && allIdx + 2 < allDays.length) {
+                            const eff2 = getEffectiveShift(s.id, allDays[allIdx + 2]);
+                            if (eff2) {
+                                if (autoGenConfig.enforceForwardRotation && isDayShift(eff2)) return true;
+                                if (autoGenConfig.forbidConsecutiveNightBlocks && eff2 === '＜') return true;
+                                if (isWorkShift(eff2) && getConsecWorkBefore(s.id, allIdx) + 2 + getConsecWorkAfter(s.id, allIdx + 1) > rules.maxConsecutiveWorkDays) return true;
+                            }
+                        }
+                        return false;
+                    };
                     const getDaysSinceLastNight = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (rosterData[staffId]?.[allDays[i].dateStr] === '＜') return c; c++; } return 99; };
                     const getMinNightInterval = (staffId, allDayIdx) => {
                         let minDiff = 99;
                         for (let i = allDayIdx - 1; i >= 0; i--) {
-                            if (rosterData[staffId]?.[allDays[i].dateStr] === '＜') { minDiff = Math.min(minDiff, allDayIdx - i); break; }
+                            if (getEffectiveShift(staffId, allDays[i]) === '＜') { minDiff = Math.min(minDiff, allDayIdx - i); break; }
                         }
                         for (let i = allDayIdx + 1; i < allDays.length; i++) {
-                            if (rosterData[staffId]?.[allDays[i].dateStr] === '＜') { minDiff = Math.min(minDiff, i - allDayIdx); break; }
+                            if (getEffectiveShift(staffId, allDays[i]) === '＜') { minDiff = Math.min(minDiff, i - allDayIdx); break; }
                         }
                         return minDiff;
                     };
@@ -2651,16 +2774,16 @@
                         return pool.filter((_, idx) => counts[idx] === minCount);
                     };
 
-                    const firstCurIdx = allDays.findIndex(d => d.isCurrentMonth);
                     if (firstCurIdx > 0) {
                         const prevLastDs = allDays[firstCurIdx - 1].dateStr;
                         activeNursingStaff.forEach(s => {
                             if (rosterData[s.id]?.[prevLastDs] === '＜') {
                                 const d0 = curDays[0]?.dateStr;
-                                if (d0 && !lockedCells[s.id][d0]) { setShiftInCurrentMonth(s.id, d0, '＞'); lockedCells[s.id][d0] = true; }
+                                if (d0 && !lockedCells[s.id][d0]) { setShiftInCurrentMonth(s.id, d0, '＞'); lockedCells[s.id][d0] = true; fixedManualCells[s.id][d0] = true; }
                                 if (autoGenConfig.restDaysAfterPostNight >= 1 && curDays[1] && !lockedCells[s.id][curDays[1].dateStr]) {
                                     setShiftInCurrentMonth(s.id, curDays[1].dateStr, pickOffCode(s, curDays[1], true));
                                     lockedCells[s.id][curDays[1].dateStr] = true;
+                                    fixedManualCells[s.id][curDays[1].dateStr] = true;
                                 }
                             }
                         });
@@ -2760,7 +2883,7 @@
                                         const pos = start + j;
                                         const code = Object.prototype.hasOwnProperty.call(placements, pos)
                                             ? placements[pos]
-                                            : rosterData[staffId]?.[allDays[pos].dateStr];
+                                            : getEffectiveShift(staffId, allDays[pos]);
                                         if (!matchSymbolOrGroup(code, combo[j])) { match = false; break; }
                                     }
                                     if (match) return true;
@@ -2851,10 +2974,14 @@
                     const makeNightPlacements = (staffId, cIdx, allIdx) => {
                         const stObj = activeNursingStaff.find(x => x.id === staffId);
                         const pl = { [allIdx]: '＜' };
-                        if (cIdx + 1 < curDays.length) pl[allIdx + 1] = '＞';
+                        if (allIdx + 1 < allDays.length) pl[allIdx + 1] = '＞';
                         for (let r = 1; r <= autoGenConfig.restDaysAfterPostNight; r++) {
-                            if (cIdx + 1 + r < curDays.length && !rosterData[staffId][curDays[cIdx + 1 + r].dateStr]) {
-                                pl[allIdx + 1 + r] = stObj ? pickOffCode(stObj, curDays[cIdx + 1 + r], true) : '○';
+                            const rIdx = allIdx + 1 + r;
+                            if (rIdx < allDays.length && !getEffectiveShift(staffId, allDays[rIdx])) {
+                                const restDay = allDays[rIdx];
+                                pl[rIdx] = (rIdx <= lastCurIdx && stObj)
+                                    ? pickOffCode(stObj, restDay, true)
+                                    : (restDay.isHoliday ? '◎' : '○');
                             }
                         }
                         return pl;
@@ -2873,10 +3000,11 @@
                                 for (let r = 1; r <= autoGenConfig.restDaysAfterPostNight; r++) {
                                     if (cIdx + 1 + r < curDays.length) { const restDs = curDays[cIdx + 1 + r].dateStr; if (lockedCells[s.id][restDs] && isWorkShift(rosterData[s.id][restDs])) return false; }
                                 }
+                                if (violatesNextMonthForNight(s, allIdx)) return false;
                                 const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
                                 if (prevDs && rosterData[s.id]?.[prevDs] === '＞' && autoGenConfig.forbidConsecutiveNightBlocks) return false;
                                 if (prevDs && rosterData[s.id]?.[prevDs] === '＜') return false;
-                                const consecAfterPost = (cIdx + 1 < curDays.length) ? getConsecWorkAfter(s.id, allIdx + 1) : 0;
+                                const consecAfterPost = (allIdx + 1 < allDays.length) ? getConsecWorkAfter(s.id, allIdx + 1) : 0;
                                 if (getConsecWorkBefore(s.id, allIdx) + 2 + consecAfterPost > rules.maxConsecutiveWorkDays) return false;
                                 if (autoGenConfig.enableMaxOffInterval && getDaysSinceLastPublicOff(s.id, allIdx) + 2 > autoGenConfig.maxOffIntervalDays) return false;
                                 if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
@@ -2924,7 +3052,7 @@
                             const consecBefore = getConsecWorkBefore(s.id, allIdx); const consecAfter = getConsecWorkAfter(s.id, allIdx);
                             const intervalExceeded = autoGenConfig.enableMaxOffInterval && (getDaysSinceLastPublicOff(s.id, allIdx) >= autoGenConfig.maxOffIntervalDays);
                             if (consecBefore >= rules.maxConsecutiveWorkDays || (consecBefore + 1 + consecAfter) > rules.maxConsecutiveWorkDays || intervalExceeded) {
-                                const offCode = pickOffCode(s, d, true);
+                                const offCode = (intervalExceeded && !d.isHoliday) ? '○' : pickOffCode(s, d, true);
                                 if (!wouldViolateNgCombo(s.id, { [allIdx]: offCode }, 'strict')) {
                                     setShiftInCurrentMonth(s.id, ds, offCode);
                                 }
@@ -2936,7 +3064,8 @@
                         while (neededMid > 0) {
                             const baseMidCandidates = activeNursingStaff.filter(s => {
                                 if (s.canMid === false || rosterData[s.id]?.[ds] || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
-                                if (autoGenConfig.enforceForwardRotation && cIdx + 1 < curDays.length && rosterData[s.id]?.[curDays[cIdx + 1].dateStr] === '‥') return false;
+                                const nextEff = allIdx + 1 < allDays.length ? getEffectiveShift(s.id, allDays[allIdx + 1]) : '';
+                                if (autoGenConfig.enforceForwardRotation && isDayShift(nextEff)) return false;
                                 if (getConsecWorkBefore(s.id, allIdx) + 1 + getConsecWorkAfter(s.id, allIdx) > rules.maxConsecutiveWorkDays) return false;
                                 const st4w = get4WeekPublicOffStats(s.id, ds);
                                 if (st4w.unassignedCurrentMonthDays <= st4w.remainingNeeded) return false;
@@ -2950,10 +3079,11 @@
                             }
                             if (midCandidates.length === 0) break;
                             const midRank = (s) => {
-                                if (cIdx + 1 >= curDays.length) return 0;
-                                const nextDayObj = curDays[cIdx + 1];
-                                const nextCode = rosterData[s.id]?.[nextDayObj.dateStr];
+                                if (allIdx + 1 >= allDays.length) return 0;
+                                const nextDayObj = allDays[allIdx + 1];
+                                const nextCode = getEffectiveShift(s.id, nextDayObj);
                                 if (nextCode === '＜' || isOffShift(nextCode)) return 0;
+                                if (allIdx + 1 > lastCurIdx) return 1;
                                 if (get4WeekPublicOffStats(s.id, nextDayObj.dateStr).remainingNeeded > 0) return 1;
                                 if (canUseAutoPaidLeave(s)) return 2;
                                 return 3;
@@ -3006,9 +3136,9 @@
                                 score -= (myCnt - minTeamCnt) * 55;
                             }
                             if ((autoGenConfig.enforceFairness || autoGenConfig.balanceOtherConsecOff) && s.canNight !== false) {
-                                const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null; const nextDs = (cIdx + 1 < curDays.length) ? curDays[cIdx + 1].dateStr : null;
-                                const prevIsOff = prevDs ? isOffShift(rosterData[s.id]?.[prevDs]) : false; const nextIsOff = nextDs ? isOffShift(rosterData[s.id]?.[nextDs]) : false;
-                                const prev2Ds = allIdx > 1 ? allDays[allIdx - 2].dateStr : null; const prev2IsOff = prev2Ds ? isOffShift(rosterData[s.id]?.[prev2Ds]) : false;
+                                const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null; const nextDayRef = (allIdx + 1 < allDays.length) ? allDays[allIdx + 1] : null;
+                                const prevIsOff = prevDs ? isOffShift(getEffectiveShift(s.id, prevDs)) : false; const nextIsOff = nextDayRef ? isOffShift(getEffectiveShift(s.id, nextDayRef)) : false;
+                                const prev2Ds = allIdx > 1 ? allDays[allIdx - 2].dateStr : null; const prev2IsOff = prev2Ds ? isOffShift(getEffectiveShift(s.id, prev2Ds)) : false;
                                 if (autoGenConfig.enforceFairness) {
                                     const currentConsecBlocks = getConsecutiveOffBlocksCount(s.id);
                                     if ((prevIsOff && !prev2IsOff) || nextIsOff) score -= Math.max(0, (3 - currentConsecBlocks)) * 28;
@@ -3017,7 +3147,7 @@
                                 }
                                 if (autoGenConfig.balanceOtherConsecOff && ((prevIsOff && !prev2IsOff) || nextIsOff)) {
                                     const prevDayObj = allIdx > 0 ? allDays[allIdx - 1] : null;
-                                    const nextDayObj = (cIdx + 1 < curDays.length) ? curDays[cIdx + 1] : null;
+                                    const nextDayObj = nextDayRef;
                                     const isWeekendPair = isDayWeHol && (
                                         (prevIsOff && prevDayObj && (prevDayObj.dayOfWeek === 0 || prevDayObj.dayOfWeek === 6 || prevDayObj.isHoliday)) ||
                                         (nextIsOff && nextDayObj && (nextDayObj.dayOfWeek === 0 || nextDayObj.dayOfWeek === 6 || nextDayObj.isHoliday))
@@ -3272,12 +3402,14 @@
                                 // 超過解消 (exc > 0)
                                 while (exc > 0) {
                                     // (1) ロックなしの平日「○」→「‥」
+                                    const maxIntervalCfg = Math.max(1, Number(autoGenConfig.maxOffIntervalDays) || 5);
                                     const findTrimOffCandidate = (ngLevel, enforceSoftDay) => curCycleDays
                                         .filter(d => {
                                             if (isWeekendOrHoliday(d) || lockedCells[s.id][d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '○') return false;
                                             const idx = getAllIdx(d.dateStr);
                                             if (idx < 0 || isForwardBad(s.id, idx)) return false;
                                             if (getConsecWorkBefore(s.id, idx) + 1 + getConsecWorkAfter(s.id, idx) > rules.maxConsecutiveWorkDays) return false;
+                                            if (autoGenConfig.enableMaxOffInterval && getGapWithoutPublicOff(s.id, idx) > maxIntervalCfg) return false;
                                             if (enforceSoftDay && s.canNight !== false && (getConsecDayBefore(s.id, idx) + 1 + getConsecDayAfter(s.id, idx)) > 3) return false;
                                             if (wouldViolateNgCombo(s.id, { [idx]: '‥' }, ngLevel)) return false;
                                             return true;
@@ -3287,6 +3419,9 @@
                                             const wb = getWeekPublicOffCount(s.id, b.dateStr);
                                             const rankW = (w) => w > 3 ? 0 : (w === 3 ? 1 : 2);
                                             if (rankW(wa) !== rankW(wb)) return rankW(wa) - rankW(wb);
+                                            const ga = getGapWithoutPublicOff(s.id, getAllIdx(a.dateStr));
+                                            const gb = getGapWithoutPublicOff(s.id, getAllIdx(b.dateStr));
+                                            if (ga !== gb) return ga - gb;
                                             const cDiff = countDayWork(a.dateStr) - countDayWork(b.dateStr);
                                             if (cDiff !== 0) return cDiff;
                                             const ta = (s.teamName && s.teamName !== 'none') ? (getDayTeamCounts(a.dateStr)[s.teamName] || 0) : 0;
@@ -3312,6 +3447,7 @@
                                             const idx = getAllIdx(d.dateStr);
                                             if (idx < 0 || isForwardBad(s.id, idx)) return false;
                                             if (getConsecWorkBefore(s.id, idx) + 1 + getConsecWorkAfter(s.id, idx) > rules.maxConsecutiveWorkDays) return false;
+                                            if (autoGenConfig.enableMaxOffInterval && getGapWithoutPublicOff(s.id, idx) > maxIntervalCfg) return false;
                                             if (wouldViolateNgCombo(s.id, { [idx]: '‥' }, 'strict')) return false;
                                             return true;
                                         })
@@ -3352,7 +3488,30 @@
                                     }
                                     if (swappedWeekend) continue;
 
-                                    // (3) まだ超過かつ年休自動使用が許可されている場合は、ロックなし「○」→「年」（土日優先）
+                                    // (3) 希望休（休）の「○」→「年」へ自動振替（残日数内・年休自動使用許可0日でも実施）
+                                    if (getRemainingLeaveDays(s) >= 1) {
+                                        const reqOffCandidates = curCycleDays.filter(d => {
+                                            if (!reqOffCells[s.id]?.[d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '○') return false;
+                                            const idx = getAllIdx(d.dateStr);
+                                            return idx >= 0 && !wouldViolateNgCombo(s.id, { [idx]: '年' }, 'strict');
+                                        });
+                                        const safeReqOff = reqOffCandidates.filter(d => !autoGenConfig.enableMaxOffInterval || getGapWithoutPublicOff(s.id, getAllIdx(d.dateStr)) <= maxIntervalCfg);
+                                        const poolReqOff = safeReqOff.length > 0 ? safeReqOff : reqOffCandidates;
+                                        if (poolReqOff.length > 0) {
+                                            poolReqOff.sort((a, b) => {
+                                                const ga = getGapWithoutPublicOff(s.id, getAllIdx(a.dateStr));
+                                                const gb = getGapWithoutPublicOff(s.id, getAllIdx(b.dateStr));
+                                                if (ga !== gb) return ga - gb;
+                                                return getWeekPublicOffCount(s.id, b.dateStr) - getWeekPublicOffCount(s.id, a.dateStr);
+                                            });
+                                            convertReqOffShift(s.id, poolReqOff[0].dateStr, '年');
+                                            exc--;
+                                            anyChanged = true;
+                                            continue;
+                                        }
+                                    }
+
+                                    // (4) まだ超過かつ年休自動使用が許可されている場合は、ロックなし「○」→「年」（土日優先）
                                     const findPaidConvertDay = () => curCycleDays
                                         .filter(d => {
                                             if (lockedCells[s.id][d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '○') return false;
@@ -3360,6 +3519,14 @@
                                             return idx >= 0 && !wouldViolateNgCombo(s.id, { [idx]: '年' }, 'strict');
                                         })
                                         .sort((a, b) => {
+                                            if (autoGenConfig.enableMaxOffInterval) {
+                                                const ga = getGapWithoutPublicOff(s.id, getAllIdx(a.dateStr));
+                                                const gb = getGapWithoutPublicOff(s.id, getAllIdx(b.dateStr));
+                                                const aOk = ga <= maxIntervalCfg ? 0 : 1;
+                                                const bOk = gb <= maxIntervalCfg ? 0 : 1;
+                                                if (aOk !== bOk) return aOk - bOk;
+                                                if (ga !== gb) return ga - gb;
+                                            }
                                             const wa = getWeekPublicOffCount(s.id, a.dateStr);
                                             const wb = getWeekPublicOffCount(s.id, b.dateStr);
                                             const rankW = (w) => w > 3 ? 0 : (w === 3 ? 1 : 2);
@@ -3379,7 +3546,7 @@
                                         }
                                     }
 
-                                    // (4) 完全な4週サイクルで月間年休上限に達している場合、不完全サイクル側の自動「年」を回収して充当
+                                    // (5) 完全な4週サイクルで月間年休上限に達している場合、不完全サイクル側の自動「年」を回収して充当
                                     if (stats.knownDays >= 28 && allowedAutoPaid > 0 && getAutoPaidUsedInMonth(s.id) >= allowedAutoPaid) {
                                         const paidConvertDay = findPaidConvertDay();
                                         if (paidConvertDay) {
@@ -3445,13 +3612,19 @@
                                 while (currentNightStaff.length < reqNight) {
                                     const makeRepairNightPlacements = (s) => {
                                         const pl = { [allIdx]: '＜' };
-                                        if (cIdx + 1 < curDays.length && !lockedCells[s.id][curDays[cIdx + 1].dateStr]) {
+                                        if (allIdx + 1 < allDays.length && (allIdx + 1 > lastCurIdx || !lockedCells[s.id][allDays[allIdx + 1].dateStr])) {
                                             pl[allIdx + 1] = '＞';
                                         }
-                                        if (cIdx + 2 < curDays.length && autoGenConfig.restDaysAfterPostNight >= 1) {
-                                            const restD = curDays[cIdx + 2];
-                                            if (!lockedCells[s.id][restD.dateStr] && rosterData[s.id]?.[restD.dateStr] !== '＜' && rosterData[s.id]?.[restD.dateStr] !== '＞') {
-                                                pl[allIdx + 2] = pickOffCode(s, restD, true);
+                                        for (let r = 1; r <= autoGenConfig.restDaysAfterPostNight; r++) {
+                                            const rIdx = allIdx + 1 + r;
+                                            if (rIdx >= allDays.length) break;
+                                            const restD = allDays[rIdx];
+                                            if (rIdx > lastCurIdx) {
+                                                if (!getEffectiveShift(s.id, restD)) {
+                                                    pl[rIdx] = restD.isHoliday ? '◎' : '○';
+                                                }
+                                            } else if (!lockedCells[s.id][restD.dateStr] && rosterData[s.id]?.[restD.dateStr] !== '＜' && rosterData[s.id]?.[restD.dateStr] !== '＞') {
+                                                pl[rIdx] = pickOffCode(s, restD, true);
                                             }
                                         }
                                         return pl;
@@ -3460,6 +3633,7 @@
                                     const candidates = activeNursingStaff.filter(s => {
                                         if (s.canNight === false || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
                                         if (lockedCells[s.id][ds] || rosterData[s.id]?.[ds] === '＜' || rosterData[s.id]?.[ds] === '＞') return false;
+                                        if (violatesNextMonthForNight(s, allIdx)) return false;
                                         const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
                                         if (prevDs && (rosterData[s.id]?.[prevDs] === '＜' || (rosterData[s.id]?.[prevDs] === '＞' && tier < 2 && autoGenConfig.forbidConsecutiveNightBlocks))) return false;
                                         if (cIdx + 1 < curDays.length) {
@@ -3469,7 +3643,8 @@
                                         }
                                         if (tier === 0) {
                                             if (getMonthNightCount(s.id) >= (s.maxNightPerMonth ?? autoGenConfig.defaultMaxNightCount)) return false;
-                                            if (getConsecWorkBefore(s.id, allIdx) + 2 > rules.maxConsecutiveWorkDays) return false;
+                                            const consecAfterPost = (allIdx + 1 < allDays.length) ? getConsecWorkAfter(s.id, allIdx + 1) : 0;
+                                            if (getConsecWorkBefore(s.id, allIdx) + 2 + consecAfterPost > rules.maxConsecutiveWorkDays) return false;
                                             if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
                                         } else if (tier === 1) {
                                             if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
@@ -3568,6 +3743,12 @@
                                             const alB = isEligibleActingLeader(b, true) ? 1 : 0;
                                             if (alA !== alB) return alB - alA;
                                         }
+                                        if (autoGenConfig.enableMaxOffInterval) {
+                                            const maxCfg = Math.max(1, Number(autoGenConfig.maxOffIntervalDays) || 5);
+                                            const gapOkA = (rosterData[a.id]?.[ds] !== '○' || getGapWithoutPublicOff(a.id, allIdx) <= maxCfg) ? 0 : 1;
+                                            const gapOkB = (rosterData[b.id]?.[ds] !== '○' || getGapWithoutPublicOff(b.id, allIdx) <= maxCfg) ? 0 : 1;
+                                            if (gapOkA !== gapOkB) return gapOkA - gapOkB;
+                                        }
                                         const prefA = (get4WeekPublicOffStats(a.id, ds).excessOff > 0 || rosterData[a.id]?.[ds] === '年') ? 1 : 0;
                                         const prefB = (get4WeekPublicOffStats(b.id, ds).excessOff > 0 || rosterData[b.id]?.[ds] === '年') ? 1 : 0;
                                         if (prefA !== prefB) return prefB - prefA;
@@ -3614,6 +3795,12 @@
                                 if (wouldViolateNgCombo(s.id, { [allIdx]: '‥' }, tier === 0 ? 'all' : 'strict')) return false;
                                 return true;
                             }).sort((a, b) => {
+                                if (autoGenConfig.enableMaxOffInterval) {
+                                    const maxCfg = Math.max(1, Number(autoGenConfig.maxOffIntervalDays) || 5);
+                                    const gapOkA = (rosterData[a.id]?.[ds] !== '○' || getGapWithoutPublicOff(a.id, allIdx) <= maxCfg) ? 0 : 1;
+                                    const gapOkB = (rosterData[b.id]?.[ds] !== '○' || getGapWithoutPublicOff(b.id, allIdx) <= maxCfg) ? 0 : 1;
+                                    if (gapOkA !== gapOkB) return gapOkA - gapOkB;
+                                }
                                 const softA = (a.canNight !== false && (getConsecDayBefore(a.id, allIdx) + 1 + getConsecDayAfter(a.id, allIdx)) > 3) ? 1 : 0;
                                 const softB = (b.canNight !== false && (getConsecDayBefore(b.id, allIdx) + 1 + getConsecDayAfter(b.id, allIdx)) > 3) ? 1 : 0;
                                 if (softA !== softB) return softA - softB;
@@ -3743,7 +3930,7 @@
                                 for (let j = 0; j < len; j++) {
                                     const pos = start + j;
                                     if (curDateSet.has(allDays[pos].dateStr)) touchesCurMonth = true;
-                                    if (!matchSymbolOrGroup(rosterData[staffId]?.[allDays[pos].dateStr], combo[j])) { match = false; break; }
+                                    if (!matchSymbolOrGroup(getEffectiveShift(staffId, allDays[pos]), combo[j])) { match = false; break; }
                                 }
                                 if (match && touchesCurMonth) hits.push({ start, len });
                             }
@@ -3781,6 +3968,171 @@
 
                     // 修復パス後の4週公休数を最終調整（絶対禁止NG回避を保持）
                     reconcile4WeekPublicOffs();
+
+                    // ================= 公休間隔の修復パス（必要時のみ 休→年 / ◎↔○ 入替） =================
+                    let holidaySwappedCount = 0;
+                    const repairPublicOffIntervals = () => {
+                        const gapLimit = effectivePublicOffGapLimit;
+                        const getAllIdx = (ds) => allDays.findIndex(x => x.dateStr === ds);
+                        const isForwardBadIdx = (staffId, allIdx) => {
+                            if (!autoGenConfig.enforceForwardRotation || allIdx <= 0) return false;
+                            const prevCode = getEffectiveShift(staffId, allDays[allIdx - 1]);
+                            return prevCode === '＞' || prevCode === '中';
+                        };
+                        const maxLenOf = (vs) => vs.length === 0 ? 0 : Math.max(...vs.map(x => x.len));
+                        const sumLenOf = (vs) => vs.reduce((acc, x) => acc + x.len, 0);
+                        const isBetterViolations = (afterV, beforeV) =>
+                            afterV.length < beforeV.length || (afterV.length === beforeV.length && maxLenOf(afterV) < maxLenOf(beforeV));
+
+                        activeNursingStaff.forEach(s => {
+                            if (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') return;
+                            for (let iter = 0; iter < 6; iter++) {
+                                const beforeViolations = findPublicOffGapViolations(s.id, gapLimit);
+                                if (beforeViolations.length === 0) break;
+                                const worst = [...beforeViolations].sort((a, b) => b.len - a.len)[0];
+                                const mid = (worst.startIdx + worst.endIdx) / 2;
+
+                                // Tier 1: ◎ に触れず、同一4週サイクル内の公休移動・希望休(休→年)で解消
+                                let tier1Done = false;
+                                const inDays = [...worst.curIndices]
+                                    .filter(inIdx => {
+                                        const d = allDays[inIdx];
+                                        if (!d || isWeekendOrHoliday(d) || lockedCells[s.id][d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '‥') return false;
+                                        if (inIdx - worst.startIdx >= worst.len || worst.endIdx - inIdx >= worst.len) return false;
+                                        if (wouldViolateNgCombo(s.id, { [inIdx]: '○' }, 'strict')) return false;
+                                        return true;
+                                    })
+                                    .sort((a, b) => Math.abs(a - mid) - Math.abs(b - mid));
+
+                                for (const inIdx of inDays) {
+                                    const d = allDays[inIdx];
+                                    const canDropDirect = countDayWork(d.dateStr) > getReqStaff(d).day && hasDayLeader(d, s.id);
+                                    let swapPartner = null;
+                                    if (!canDropDirect) {
+                                        swapPartner = activeNursingStaff.find(o => {
+                                            if (o.id === s.id || (autoGenConfig.headNurseWeekdayOnly && o.role === '看護師長')) return false;
+                                            if (lockedCells[o.id][d.dateStr]) return false;
+                                            const oc = rosterData[o.id]?.[d.dateStr];
+                                            if (!((oc === '○' && get4WeekPublicOffStats(o.id, d.dateStr).excessOff > 0) || oc === '年')) return false;
+                                            if (!(hasDayLeader(d, s.id) || o.role === '看護師長' || isEligibleActingLeader(o, false))) return false;
+                                            if (isForwardBadIdx(o.id, inIdx)) return false;
+                                            if (getConsecWorkBefore(o.id, inIdx) + 1 + getConsecWorkAfter(o.id, inIdx) > rules.maxConsecutiveWorkDays) return false;
+                                            if (autoGenConfig.enableMaxOffInterval && oc === '○' && getGapWithoutPublicOff(o.id, inIdx) > gapLimit) return false;
+                                            if (wouldViolateNgCombo(o.id, { [inIdx]: '‥' }, 'strict')) return false;
+                                            return true;
+                                        }) || null;
+                                        if (!swapPartner) continue;
+                                    }
+
+                                    const cycleSet = new Set(get4WeekCycleDates(d.dateStr).dates);
+                                    const worstSet = new Set(worst.curIndices);
+                                    const donorList = [];
+                                    // 優先1: 希望休（休）○ → 年
+                                    if (getRemainingLeaveDays(s) >= 1) {
+                                        curDays.forEach(donorD => {
+                                            if (!cycleSet.has(donorD.dateStr) || !reqOffCells[s.id]?.[donorD.dateStr] || rosterData[s.id]?.[donorD.dateStr] !== '○') return;
+                                            const donorIdx = getAllIdx(donorD.dateStr);
+                                            if (donorIdx < 0 || worstSet.has(donorIdx)) return;
+                                            const dGap = getGapWithoutPublicOff(s.id, donorIdx);
+                                            if (dGap > gapLimit) return;
+                                            if (wouldViolateNgCombo(s.id, { [donorIdx]: '年', [inIdx]: '○' }, 'strict')) return;
+                                            donorList.push({ donorIdx, donorDs: donorD.dateStr, newCode: '年', isReqOff: true, dGap, prio: 0 });
+                                        });
+                                    }
+                                    // 優先2: ロックなし平日 ○ → ‥
+                                    curDays.forEach(donorD => {
+                                        if (!cycleSet.has(donorD.dateStr) || isWeekendOrHoliday(donorD) || lockedCells[s.id][donorD.dateStr] || rosterData[s.id]?.[donorD.dateStr] !== '○') return;
+                                        const donorIdx = getAllIdx(donorD.dateStr);
+                                        if (donorIdx < 0 || worstSet.has(donorIdx) || isForwardBadIdx(s.id, donorIdx)) return;
+                                        if (getConsecWorkBefore(s.id, donorIdx) + 1 + getConsecWorkAfter(s.id, donorIdx) > rules.maxConsecutiveWorkDays) return;
+                                        const dGap = getGapWithoutPublicOff(s.id, donorIdx);
+                                        if (dGap > gapLimit) return;
+                                        if (wouldViolateNgCombo(s.id, { [donorIdx]: '‥', [inIdx]: '○' }, 'strict')) return;
+                                        donorList.push({ donorIdx, donorDs: donorD.dateStr, newCode: '‥', isReqOff: false, dGap, prio: 1 });
+                                    });
+                                    // 優先3: ロックなし ○ → 年（自動年休許可時）
+                                    if (canUseAutoPaidLeave(s)) {
+                                        curDays.forEach(donorD => {
+                                            if (!cycleSet.has(donorD.dateStr) || lockedCells[s.id][donorD.dateStr] || rosterData[s.id]?.[donorD.dateStr] !== '○') return;
+                                            const donorIdx = getAllIdx(donorD.dateStr);
+                                            if (donorIdx < 0 || worstSet.has(donorIdx)) return;
+                                            const dGap = getGapWithoutPublicOff(s.id, donorIdx);
+                                            if (dGap > gapLimit) return;
+                                            if (wouldViolateNgCombo(s.id, { [donorIdx]: '年', [inIdx]: '○' }, 'strict')) return;
+                                            donorList.push({ donorIdx, donorDs: donorD.dateStr, newCode: '年', isReqOff: false, dGap, prio: 2 });
+                                        });
+                                    }
+
+                                    donorList.sort((a, b) => a.prio !== b.prio ? a.prio - b.prio : a.dGap - b.dGap);
+                                    for (const cand of donorList) {
+                                        const prevIn = rosterData[s.id][d.dateStr];
+                                        const prevDonor = rosterData[s.id][cand.donorDs];
+                                        rosterData[s.id][d.dateStr] = '○';
+                                        rosterData[s.id][cand.donorDs] = cand.newCode;
+                                        const afterV = findPublicOffGapViolations(s.id, gapLimit);
+                                        rosterData[s.id][d.dateStr] = prevIn;
+                                        rosterData[s.id][cand.donorDs] = prevDonor;
+                                        if (isBetterViolations(afterV, beforeViolations)) {
+                                            setShiftInCurrentMonth(s.id, d.dateStr, '○');
+                                            if (cand.isReqOff) convertReqOffShift(s.id, cand.donorDs, cand.newCode);
+                                            else setShiftInCurrentMonth(s.id, cand.donorDs, cand.newCode);
+                                            if (swapPartner) setShiftInCurrentMonth(swapPartner.id, d.dateStr, '‥');
+                                            tier1Done = true;
+                                            break;
+                                        }
+                                    }
+                                    if (tier1Done) break;
+                                }
+                                if (tier1Done) continue;
+
+                                // Tier 2: Tier 1 で解消できない場合のみ、同一4週サイクル内の祝休（◎）と公休（○）を入替
+                                const holIndices = worst.curIndices.filter(idx => {
+                                    const ds = allDays[idx]?.dateStr;
+                                    return ds && rosterData[s.id]?.[ds] === '◎' && !fixedManualCells[s.id][ds];
+                                });
+                                let bestSwap = null;
+                                for (const holIdx of holIndices) {
+                                    const holDs = allDays[holIdx].dateStr;
+                                    const cycleSet = new Set(get4WeekCycleDates(holDs).dates);
+                                    for (const pubD of curDays) {
+                                        const pubDs = pubD.dateStr;
+                                        const pubIdx = getAllIdx(pubDs);
+                                        if (pubIdx < 0 || pubIdx === holIdx || !cycleSet.has(pubDs)) continue;
+                                        if (rosterData[s.id]?.[pubDs] !== '○' || fixedManualCells[s.id][pubDs]) continue;
+                                        if (wouldViolateNgCombo(s.id, { [holIdx]: '○', [pubIdx]: '◎' }, 'strict')) continue;
+                                        rosterData[s.id][holDs] = '○';
+                                        rosterData[s.id][pubDs] = '◎';
+                                        const afterV = findPublicOffGapViolations(s.id, gapLimit);
+                                        rosterData[s.id][holDs] = '◎';
+                                        rosterData[s.id][pubDs] = '○';
+                                        if (!isBetterViolations(afterV, beforeViolations)) continue;
+                                        const score = {
+                                            holDs, pubDs,
+                                            cnt: afterV.length,
+                                            maxL: maxLenOf(afterV),
+                                            sumL: sumLenOf(afterV),
+                                            dist: Math.abs(holIdx - mid)
+                                        };
+                                        if (!bestSwap
+                                            || score.cnt < bestSwap.cnt
+                                            || (score.cnt === bestSwap.cnt && score.maxL < bestSwap.maxL)
+                                            || (score.cnt === bestSwap.cnt && score.maxL === bestSwap.maxL && score.sumL < bestSwap.sumL)
+                                            || (score.cnt === bestSwap.cnt && score.maxL === bestSwap.maxL && score.sumL === bestSwap.sumL && score.dist < bestSwap.dist)) {
+                                            bestSwap = score;
+                                        }
+                                    }
+                                }
+                                if (bestSwap) {
+                                    rosterData[s.id][bestSwap.holDs] = '○';
+                                    rosterData[s.id][bestSwap.pubDs] = '◎';
+                                    holidaySwappedCount++;
+                                    continue;
+                                }
+                                break;
+                            }
+                        });
+                    };
+                    repairPublicOffIntervals();
 
                     // ================= 最終検証と未達レポート =================
                     const issues = [];
@@ -3838,19 +4190,38 @@
                     });
                     if (offMismatchStaff.length > 0) issues.push(`【4週公休の過不足】\n${offMismatchStaff.join('、')}`);
 
+                    if (autoGenConfig.enableMaxOffInterval) {
+                        const maxCfg = Math.max(1, Number(autoGenConfig.maxOffIntervalDays) || 5);
+                        const intervalExceededStaff = [];
+                        activeNursingStaff.forEach(s => {
+                            if (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') return;
+                            const vs = findPublicOffGapViolations(s.id, maxCfg);
+                            if (vs.length > 0) {
+                                const worstLen = Math.max(...vs.map(v => v.len));
+                                intervalExceededStaff.push(`${s.name}(最大${worstLen}日/上限${maxCfg}日)`);
+                            }
+                        });
+                        if (intervalExceededStaff.length > 0) issues.push(`【公休間隔の上限超過】\n${intervalExceededStaff.join('、')}`);
+                    }
+
                     const autoPaidTotal = activeNursingStaff.reduce((sum, s) => sum + getAutoPaidUsedInMonth(s.id), 0);
-                    const autoPaidNote = autoPaidTotal > 0 ? `※公休枠調整のため年休（年）を計${autoPaidTotal}日活用しました` : '';
+                    const reqOffToPaidTotal = activeNursingStaff.reduce((sum, s) => sum + curDays.filter(d => reqOffCells[s.id]?.[d.dateStr] && rosterData[s.id]?.[d.dateStr] === '年').length, 0);
+                    const notes = [];
+                    if (autoPaidTotal > 0) notes.push(`※公休枠調整のため年休（年）を計${autoPaidTotal}日活用しました`);
+                    if (reqOffToPaidTotal > 0) notes.push(`※公休間隔・4週公休枠調整のため希望休（休）のうち計${reqOffToPaidTotal}日を年休（年）へ自動振替しました`);
+                    if (holidaySwappedCount > 0) notes.push(`※公休間隔確保のため祝休（◎）と公休（○）を計${holidaySwappedCount}組入れ替えました`);
+                    const notesBlock = notes.join('\n');
 
                     autoSave();
                     const learnSuffix = useLearn ? `（過去${lm.monthCount}ヶ月分の学習を反映）` : '';
                     if (issues.length > 0) {
                         showInfoDialog(
                             '自動生成完了（一部条件を満たせませんでした）',
-                            `${learnSuffix ? learnSuffix + '\n' : ''}${autoPaidNote ? autoPaidNote + '\n' : ''}スタッフの人数や希望休の制約により、以下の条件を満たせない箇所があります。\n\n${issues.join('\n\n')}`,
+                            `${learnSuffix ? learnSuffix + '\n' : ''}${notesBlock ? notesBlock + '\n' : ''}スタッフの人数や希望休の制約により、以下の条件を満たせない箇所があります。\n\n${issues.join('\n\n')}`,
                             true
                         );
                     } else {
-                        showToast(`${currentMonth.value}月分を全条件クリアで自動生成しました！${learnSuffix}${autoPaidNote ? ' ' + autoPaidNote : ''}`);
+                        showToast(`${currentMonth.value}月分を全条件クリアで自動生成しました！${learnSuffix}${notes.length > 0 ? ' ' + notes.join(' / ') : ''}`);
                     }
                 };
 
