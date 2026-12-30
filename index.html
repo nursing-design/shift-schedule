@@ -2524,7 +2524,10 @@
                             const intervalExceeded = autoGenConfig.enableMaxOffInterval && (getDaysSinceLastPublicOff(s.id, allIdx) >= autoGenConfig.maxOffIntervalDays);
                             if (consecBefore >= rules.maxConsecutiveWorkDays || (consecBefore + 1 + consecAfter) > rules.maxConsecutiveWorkDays || intervalExceeded) {
                                 const stats4w = get4WeekPublicOffStats(s.id, ds);
-                                setShiftInCurrentMonth(s.id, ds, (d.isHoliday && stats4w.remainingNeeded <= 0) ? '◎' : '○');
+                                const offCode = (d.isHoliday && stats4w.remainingNeeded <= 0) ? '◎' : '○';
+                                if (!wouldViolateNgCombo(s.id, { [allIdx]: offCode }, 'strict')) {
+                                    setShiftInCurrentMonth(s.id, ds, offCode);
+                                }
                             }
                         });
 
@@ -2794,10 +2797,12 @@
                     const holidaysInMonth = curDays.filter(d => d.isHoliday);
                     activeNursingStaff.forEach(s => {
                         if (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') return;
-                        curDays.forEach((d) => {
+                        curDays.forEach((d, cIdx) => {
                             const st4w = get4WeekPublicOffStats(s.id, d.dateStr);
                             if (st4w.remainingNeeded > 0 && !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥') {
-                                if (countDayWork(d.dateStr) > getReqStaff(d).day) setShiftInCurrentMonth(s.id, d.dateStr, '○');
+                                if (countDayWork(d.dateStr) > getReqStaff(d).day && !wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '○' }, 'all')) {
+                                    setShiftInCurrentMonth(s.id, d.dateStr, '○');
+                                }
                             }
                         });
                         if (autoGenConfig.compensateHolidayWork && holidaysInMonth.length > 0) {
@@ -2805,7 +2810,7 @@
                             const existingCompensatoryHol = curDays.filter(d => !d.isHoliday && rosterData[s.id]?.[d.dateStr] === '◎').length;
                             let compNeeded = workedHolidaysCount - existingCompensatoryHol;
                             if (compNeeded > 0) {
-                                const compCandidates = curDays.filter((d) => !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥');
+                                const compCandidates = curDays.filter((d, cIdx) => !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥' && !wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '◎' }, 'strict'));
                                 compCandidates.sort((a, b) => {
                                     const aIdx = curDays.findIndex(x => x.dateStr === a.dateStr); const bIdx = curDays.findIndex(x => x.dateStr === b.dateStr);
                                     const aAdjOff = ((aIdx > 0 && isOffShift(rosterData[s.id]?.[curDays[aIdx - 1].dateStr])) || (aIdx + 1 < curDays.length && isOffShift(rosterData[s.id]?.[curDays[aIdx + 1].dateStr]))) ? 1 : 0;
@@ -2813,7 +2818,14 @@
                                     if (autoGenConfig.enforceFairness && s.canNight !== false && aAdjOff !== bAdjOff) return bAdjOff - aAdjOff;
                                     return countDayWork(b.dateStr) - countDayWork(a.dateStr);
                                 });
-                                for (const cd of compCandidates) { if (compNeeded <= 0) break; setShiftInCurrentMonth(s.id, cd.dateStr, '◎'); compNeeded--; }
+                                for (const cd of compCandidates) {
+                                    if (compNeeded <= 0) break;
+                                    const cdIdx = curDays.findIndex(x => x.dateStr === cd.dateStr);
+                                    if (!wouldViolateNgCombo(s.id, { [firstCurIdx + cdIdx]: '◎' }, 'strict')) {
+                                        setShiftInCurrentMonth(s.id, cd.dateStr, '◎');
+                                        compNeeded--;
+                                    }
+                                }
                             }
                         }
                         if (autoGenConfig.enforceFairness && s.canNight !== false && getConsecutiveOffBlocksCount(s.id) < 2) {
@@ -2826,7 +2838,9 @@
                                         const swapTargetDs = curDays.find((otherD, oIdx) => {
                                             if (Math.abs(oIdx - cIdx) <= 2 || !cycleDates.includes(otherD.dateStr) || lockedCells[s.id][otherD.dateStr] || isWeekendOrHoliday(otherD) || rosterData[s.id]?.[otherD.dateStr] !== '○') return false;
                                             const oPrev = oIdx > 0 ? rosterData[s.id]?.[curDays[oIdx - 1].dateStr] : ''; const oNext = oIdx + 1 < curDays.length ? rosterData[s.id]?.[curDays[oIdx + 1].dateStr] : '';
-                                            return !(oPrev === '＞' || isOffShift(oPrev) || isOffShift(oNext) || oNext === '＜');
+                                            if (oPrev === '＞' || oPrev === '中' || isOffShift(oPrev) || isOffShift(oNext) || oNext === '＜') return false;
+                                            if (wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '○', [firstCurIdx + oIdx]: '‥' }, 'all')) return false;
+                                            return true;
                                         })?.dateStr;
                                         if (swapTargetDs) { setShiftInCurrentMonth(s.id, curDs, '○'); setShiftInCurrentMonth(s.id, swapTargetDs, '‥'); if (getConsecutiveOffBlocksCount(s.id) >= 2) break; }
                                     }
@@ -2834,6 +2848,58 @@
                             }
                         }
                     });
+
+                    // ================= 絶対禁止NGパターン最終チェック＆自動修復 =================
+                    const findStrictNgViolations = (staffId) => {
+                        const hits = [];
+                        rules.ngCombos.forEach(entry => {
+                            if (getNgComboLevel(entry) !== 'strict') return;
+                            const targetStaffId = getNgComboStaffId(entry);
+                            if (targetStaffId && targetStaffId !== staffId) return;
+                            const combo = getNgComboPattern(entry);
+                            const len = combo.length;
+                            if (len === 0) return;
+                            for (let start = 0; start <= allDays.length - len; start++) {
+                                let match = true;
+                                let touchesCurMonth = false;
+                                for (let j = 0; j < len; j++) {
+                                    const pos = start + j;
+                                    if (curDateSet.has(allDays[pos].dateStr)) touchesCurMonth = true;
+                                    if (!matchSymbolOrGroup(rosterData[staffId]?.[allDays[pos].dateStr], combo[j])) { match = false; break; }
+                                }
+                                if (match && touchesCurMonth) hits.push({ start, len });
+                            }
+                        });
+                        return hits;
+                    };
+
+                    for (let pass = 0; pass < 3; pass++) {
+                        let repairedAny = false;
+                        activeNursingStaff.forEach(s => {
+                            const hits = findStrictNgViolations(s.id);
+                            hits.forEach(({ start, len }) => {
+                                // パターン後ろ側のロックされていない当月セルから安全な代替シフトへ修復
+                                for (let j = len - 1; j >= 0; j--) {
+                                    const pos = start + j;
+                                    const dayObj = allDays[pos];
+                                    const ds = dayObj.dateStr;
+                                    if (!curDateSet.has(ds) || lockedCells[s.id][ds]) continue;
+                                    const curCode = rosterData[s.id]?.[ds];
+                                    if (curCode === '＜' || curCode === '＞') continue;
+                                    const offCode = dayObj.isHoliday ? '◎' : '○';
+                                    const alternatives = isOffShift(curCode) ? ['‥', offCode] : [offCode, '‥'];
+                                    const safeAlt = alternatives.find(alt => alt !== curCode && !wouldViolateNgCombo(s.id, { [pos]: alt }, 'all'))
+                                        || alternatives.find(alt => alt !== curCode && !wouldViolateNgCombo(s.id, { [pos]: alt }, 'strict'));
+                                    if (safeAlt) {
+                                        setShiftInCurrentMonth(s.id, ds, safeAlt);
+                                        repairedAny = true;
+                                        break;
+                                    }
+                                }
+                            });
+                        });
+                        if (!repairedAny) break;
+                    }
 
                     // ================= 最終検証と未達レポート =================
                     const issues = [];
@@ -2854,6 +2920,16 @@
                     if (weekendMismatchDays.length > 0) issues.push(`【土日祝の日勤人数不一致】\n${weekendMismatchDays.join('、')}`);
                     if (weekdayShortDays.length > 0) issues.push(`【平日の日勤人数不足】\n${weekdayShortDays.join('、')}`);
                     if (relaxedLog.size > 0) issues.push(`【人数確保に伴う条件緩和】\n・${Array.from(relaxedLog).join('\n・')}`);
+
+                    const strictNgRemaining = [];
+                    activeNursingStaff.forEach(s => {
+                        const hits = findStrictNgViolations(s.id);
+                        if (hits.length > 0) {
+                            const dayLabels = hits.map(h => `${allDays[h.start].dayNum}日〜`).join('・');
+                            strictNgRemaining.push(`${s.name}(${dayLabels})`);
+                        }
+                    });
+                    if (strictNgRemaining.length > 0) issues.push(`【絶対禁止NGパターン未解消（希望・固定シフトとの競合など）】\n${strictNgRemaining.join('、')}`);
 
                     const shortOffStaff = [];
                     const lastDayStr = curDays[curDays.length - 1]?.dateStr;
