@@ -2723,7 +2723,7 @@
 
                         let currentDay = activeNursingStaff.filter(s => getSymbolObj(rosterData[s.id]?.[ds])?.category === 'day');
                         let neededDay = reqCfg.day - currentDay.length;
-                        const unassigned = activeNursingStaff.filter(s => !rosterData[s.id]?.[ds]);
+                        let unassigned = activeNursingStaff.filter(s => !rosterData[s.id]?.[ds]);
                         const isDayWeHol = d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
                         const hasLeaderAlready = currentDay.some(st => st.role === '看護師長' || isEligibleActingLeader(st, isDayWeHol));
                         const nightEligibleStaff = activeNursingStaff.filter(st => st.canNight !== false);
@@ -2780,6 +2780,24 @@
                         };
                         unassigned.sort((a, b) => scoreWorkSuitability(b) - scoreWorkSuitability(a));
 
+                        // 看護師長が不在の日は、代責可能スタッフを最優先で1名日勤配置
+                        if (!hasLeaderAlready && reqCfg.day > 0) {
+                            const leaderPool = unassigned.filter(s => isEligibleActingLeader(s, isDayWeHol));
+                            const pickLeader = (allowForwardViolation, ngFilter) => leaderPool.find(s => {
+                                const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
+                                const prevShift = prevDs ? rosterData[s.id]?.[prevDs] : '';
+                                if (!allowForwardViolation && autoGenConfig.enforceForwardRotation && (prevShift === '中' || prevShift === '＞')) return false;
+                                if (wouldViolateNgCombo(s.id, { [allIdx]: '‥' }, ngFilter)) return false;
+                                return true;
+                            });
+                            const chosenLeader = pickLeader(false, 'all') || pickLeader(false, 'strict') || pickLeader(true, 'strict');
+                            if (chosenLeader) {
+                                setShiftInCurrentMonth(chosenLeader.id, ds, '‥');
+                                neededDay--;
+                                unassigned = unassigned.filter(s => s.id !== chosenLeader.id);
+                            }
+                        }
+
                         unassigned.forEach(s => {
                             const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null; const prevShift = prevDs ? rosterData[s.id]?.[prevDs] : '';
                             const violatesForward = autoGenConfig.enforceForwardRotation && (prevShift === '中' || prevShift === '＞');
@@ -2819,6 +2837,11 @@
                     // ================= 反復修正フェーズ（夜勤人数 → 土日祝人数の厳密化） =================
                     const isWeekendOrHoliday = (d) => d.dayOfWeek === 0 || d.dayOfWeek === 6 || d.isHoliday;
                     const countDayWork = (ds) => activeNursingStaff.filter(s => getSymbolObj(rosterData[s.id]?.[ds])?.category === 'day').length;
+                    const hasDayLeader = (d, excludeStaffId = null) => activeNursingStaff.some(s =>
+                        s.id !== excludeStaffId &&
+                        getSymbolObj(rosterData[s.id]?.[d.dateStr])?.category === 'day' &&
+                        (s.role === '看護師長' || isEligibleActingLeader(s, isWeekendOrHoliday(d)))
+                    );
 
                     const MAX_REPAIR_LOOPS = 6;
                     for (let loop = 0; loop < MAX_REPAIR_LOOPS; loop++) {
@@ -2919,7 +2942,8 @@
                                 const baseRemovable = activeNursingStaff.filter(s =>
                                     !lockedCells[s.id][ds] &&
                                     rosterData[s.id]?.[ds] === '‥' &&
-                                    !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')
+                                    !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') &&
+                                    hasDayLeader(d, s.id)
                                 );
                                 let removable = baseRemovable.filter(s => !wouldViolateNgCombo(s.id, { [allIdx]: offCode }, 'all'));
                                 if (removable.length === 0) {
@@ -2940,6 +2964,7 @@
                             for (let tier = 0; tier <= 1 && currentDayCount < reqDay; tier++) {
                                 while (currentDayCount < reqDay) {
                                     const ngLevelFilter = tier === 0 ? 'all' : 'strict';
+                                    const needLeaderNow = !hasDayLeader(d);
                                     const candidates = activeNursingStaff.filter(s => {
                                         if (lockedCells[s.id][ds] || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
                                         const curCode = rosterData[s.id]?.[ds];
@@ -2953,6 +2978,11 @@
                                         if (wouldViolateNgCombo(s.id, { [allIdx]: '‥' }, ngLevelFilter)) return false;
                                         return true;
                                     }).sort((a, b) => {
+                                        if (needLeaderNow) {
+                                            const alA = isEligibleActingLeader(a, true) ? 1 : 0;
+                                            const alB = isEligibleActingLeader(b, true) ? 1 : 0;
+                                            if (alA !== alB) return alB - alA;
+                                        }
                                         const offDiff = getMonthTotalOffCount(b.id) - getMonthTotalOffCount(a.id);
                                         if (offDiff !== 0) return offDiff;
                                         return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
@@ -2968,11 +2998,57 @@
                             }
                         });
 
+                        // 代責確保パス（看護師長不在の日すべてで代責を優先配置）
+                        curDays.forEach((d, cIdx) => {
+                            const reqDay = getReqStaff(d).day;
+                            if (reqDay <= 0 || hasDayLeader(d)) return;
+                            const ds = d.dateStr;
+                            const allIdx = firstCurIdx + cIdx;
+                            const isWeHol = isWeekendOrHoliday(d);
+                            const offCode = d.isHoliday ? '◎' : '○';
+
+                            const findActingCandidate = (tier) => activeNursingStaff.filter(s => {
+                                if (!isEligibleActingLeader(s, isWeHol)) return false;
+                                if (lockedCells[s.id][ds]) return false;
+                                const curCode = rosterData[s.id]?.[ds];
+                                if (curCode && !isOffShift(curCode)) return false;
+                                const prevDs = allIdx > 0 ? allDays[allIdx - 1].dateStr : null;
+                                const prevCode = prevDs ? rosterData[s.id]?.[prevDs] : '';
+                                if (tier === 0 && autoGenConfig.enforceForwardRotation && (prevCode === '＞' || prevCode === '中')) return false;
+                                if (tier === 0 && getConsecWorkBefore(s.id, allIdx) + 1 + getConsecWorkAfter(s.id, allIdx) > rules.maxConsecutiveWorkDays) return false;
+                                if (wouldViolateNgCombo(s.id, { [allIdx]: '‥' }, tier === 0 ? 'all' : 'strict')) return false;
+                                return true;
+                            }).sort((a, b) => {
+                                const offDiff = getMonthTotalOffCount(b.id) - getMonthTotalOffCount(a.id);
+                                if (offDiff !== 0) return offDiff;
+                                return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
+                            })[0];
+
+                            const acting = findActingCandidate(0) || findActingCandidate(1);
+                            if (acting) {
+                                // 人数過多になる場合は非代責の日勤者1名とスワップして目標人数を維持
+                                if (countDayWork(ds) >= reqDay) {
+                                    const swapOut = activeNursingStaff.filter(s =>
+                                        s.id !== acting.id &&
+                                        !lockedCells[s.id][ds] &&
+                                        rosterData[s.id]?.[ds] === '‥' &&
+                                        !(autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') &&
+                                        !isEligibleActingLeader(s, isWeHol) &&
+                                        !wouldViolateNgCombo(s.id, { [allIdx]: offCode }, 'strict')
+                                    ).sort((a, b) => get4WeekPublicOffStats(b.id, ds).remainingNeeded - get4WeekPublicOffStats(a.id, ds).remainingNeeded)[0];
+                                    if (swapOut) setShiftInCurrentMonth(swapOut.id, ds, offCode);
+                                }
+                                setShiftInCurrentMonth(acting.id, ds, '‥');
+                                changedInLoop = true;
+                            }
+                        });
+
                         const allTargetsMet = curDays.every(d => {
                             const req = getReqStaff(d);
                             const nOk = getDailyShiftCount(d.dateStr, 'night') === req.night;
                             const dOk = !isWeekendOrHoliday(d) || countDayWork(d.dateStr) === req.day;
-                            return nOk && dOk;
+                            const lOk = req.day <= 0 || hasDayLeader(d);
+                            return nOk && dOk && lOk;
                         });
                         if (allTargetsMet || !changedInLoop) break;
                     }
@@ -2984,7 +3060,7 @@
                         curDays.forEach((d, cIdx) => {
                             const st4w = get4WeekPublicOffStats(s.id, d.dateStr);
                             if (st4w.remainingNeeded > 0 && !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥') {
-                                if (countDayWork(d.dateStr) > getReqStaff(d).day && !wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '○' }, 'all')) {
+                                if (countDayWork(d.dateStr) > getReqStaff(d).day && hasDayLeader(d, s.id) && !wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '○' }, 'all')) {
                                     setShiftInCurrentMonth(s.id, d.dateStr, '○');
                                 }
                             }
@@ -2994,7 +3070,7 @@
                             const existingCompensatoryHol = curDays.filter(d => !d.isHoliday && rosterData[s.id]?.[d.dateStr] === '◎').length;
                             let compNeeded = workedHolidaysCount - existingCompensatoryHol;
                             if (compNeeded > 0) {
-                                const compCandidates = curDays.filter((d, cIdx) => !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥' && !wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '◎' }, 'strict'));
+                                const compCandidates = curDays.filter((d, cIdx) => !isWeekendOrHoliday(d) && !lockedCells[s.id][d.dateStr] && rosterData[s.id][d.dateStr] === '‥' && hasDayLeader(d, s.id) && !wouldViolateNgCombo(s.id, { [firstCurIdx + cIdx]: '◎' }, 'strict'));
                                 compCandidates.sort((a, b) => {
                                     const aIdx = curDays.findIndex(x => x.dateStr === a.dateStr); const bIdx = curDays.findIndex(x => x.dateStr === b.dateStr);
                                     const aAdjOff = ((aIdx > 0 && isOffShift(rosterData[s.id]?.[curDays[aIdx - 1].dateStr])) || (aIdx + 1 < curDays.length && isOffShift(rosterData[s.id]?.[curDays[aIdx + 1].dateStr]))) ? 1 : 0;
@@ -3005,7 +3081,7 @@
                                 for (const cd of compCandidates) {
                                     if (compNeeded <= 0) break;
                                     const cdIdx = curDays.findIndex(x => x.dateStr === cd.dateStr);
-                                    if (!wouldViolateNgCombo(s.id, { [firstCurIdx + cdIdx]: '◎' }, 'strict')) {
+                                    if (hasDayLeader(cd, s.id) && !wouldViolateNgCombo(s.id, { [firstCurIdx + cdIdx]: '◎' }, 'strict')) {
                                         setShiftInCurrentMonth(s.id, cd.dateStr, '◎');
                                         compNeeded--;
                                     }
@@ -3016,7 +3092,7 @@
                             for (let cIdx = 1; cIdx < curDays.length - 1; cIdx++) {
                                 const curD = curDays[cIdx];
                                 const curDs = curD.dateStr;
-                                if (isPublicOffShift(rosterData[s.id]?.[curDays[cIdx - 1].dateStr]) && rosterData[s.id]?.[curDs] === '‥' && !lockedCells[s.id][curDs] && !isWeekendOrHoliday(curD)) {
+                                if (isPublicOffShift(rosterData[s.id]?.[curDays[cIdx - 1].dateStr]) && rosterData[s.id]?.[curDs] === '‥' && !lockedCells[s.id][curDs] && !isWeekendOrHoliday(curD) && hasDayLeader(curD, s.id)) {
                                     if (countDayWork(curDs) > getReqStaff(curD).day) {
                                         const { dates: cycleDates } = get4WeekCycleDates(curDs);
                                         const swapTargetDs = curDays.find((otherD, oIdx) => {
