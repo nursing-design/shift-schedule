@@ -282,8 +282,8 @@
 
                         <button v-for="sym in paginatedSymbols" :key="sym.id" @click="selectSymbol(sym.code)" :style="getSymbolStyle(sym.code)" :class="selectedSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 shrink-0 min-w-[38px] h-[30px] relative flex items-center justify-center overflow-hidden">
                             <template v-if="sym.half">
-                                <span class="absolute top-0.5 left-1 text-[9px] leading-none font-black" :style="{ color: sym.half.am.text }">{{ sym.half.am.label }}</span>
-                                <span class="absolute bottom-0.5 right-1 text-[9px] leading-none font-black" :style="{ color: sym.half.pm.text }">{{ sym.half.pm.label }}</span>
+                                <span class="absolute top-0.5 left-1 text-[9px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.am.text) }">{{ sym.half.am.label }}</span>
+                                <span class="absolute bottom-0.5 right-1 text-[9px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.pm.text) }">{{ sym.half.pm.label }}</span>
                             </template>
                             <template v-else>{{ sym.code }}</template>
                         </button>
@@ -318,8 +318,8 @@
                     <div class="grid grid-cols-4 gap-1.5 p-0.5">
                         <button v-for="sym in paginatedSymbols" :key="'f-'+sym.id" @click="selectSymbol(sym.code)" :style="getSymbolStyle(sym.code)" :class="selectedSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 h-[30px] relative flex items-center justify-center overflow-hidden">
                             <template v-if="sym.half">
-                                <span class="absolute top-0.5 left-1 text-[9px] leading-none font-black" :style="{ color: sym.half.am.text }">{{ sym.half.am.label }}</span>
-                                <span class="absolute bottom-0.5 right-1 text-[9px] leading-none font-black" :style="{ color: sym.half.pm.text }">{{ sym.half.pm.label }}</span>
+                                <span class="absolute top-0.5 left-1 text-[9px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.am.text) }">{{ sym.half.am.label }}</span>
+                                <span class="absolute bottom-0.5 right-1 text-[9px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.pm.text) }">{{ sym.half.pm.label }}</span>
                             </template>
                             <template v-else>{{ sym.code }}</template>
                         </button>
@@ -367,15 +367,15 @@
                                         @mousedown="startPaint($event, staff.id, d.dateStr)" @mouseenter="onCellMouseEnter($event, staff.id, d.dateStr)" @click="cellClicked(staff.id, d.dateStr)" @dblclick="cellDblClicked(staff.id, d.dateStr)"
                                         :class="[d.isCurrentMonth ? 'cursor-pointer hover:ring-2 hover:ring-indigo-400' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':''), d.is4WeekThick ? 'border-r-2 border-r-slate-800' : 'border-r border-slate-200', isRuleCheckActive && ruleViolations[staff.id]?.[d.dateStr] ? 'bg-fuchsia-100 ring-2 ring-fuchsia-600 font-bold z-10 relative' : '', isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-50/70 ring-1 ring-amber-300 font-bold z-10 relative' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-50/70 ring-1 ring-rose-300 font-bold z-10 relative' : '')]"
                                         class="p-0.5 border-b align-middle select-none min-w-[32px] max-w-[32px] h-[34px] relative">
-                                        <div v-if="getRosterSymbol(staff.id, d.dateStr)" :style="getSymbolStyle(getRosterSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm active:scale-95 pointer-events-none z-10 relative overflow-hidden">
+                                        <div v-if="getRosterSymbol(staff.id, d.dateStr)" :style="getSymbolStyle(getRosterSymbol(staff.id, d.dateStr))" :class="symbolColorMode === 'monochrome' ? '' : 'shadow-sm'" class="w-full h-full rounded flex items-center justify-center font-bold text-xs active:scale-95 pointer-events-none z-10 relative overflow-hidden">
                                             <template v-if="getSymbolObj(getRosterSymbol(staff.id, d.dateStr))?.half">
-                                                <span class="absolute top-0.5 left-0.5 text-[8px] leading-none font-black" :style="{ color: getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.am.text }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.am.label }}</span>
-                                                <span class="absolute bottom-0.5 right-0.5 text-[8px] leading-none font-black" :style="{ color: getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.text }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.label }}</span>
+                                                <span class="absolute top-0.5 left-0.5 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.am.text) }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.am.label }}</span>
+                                                <span class="absolute bottom-0.5 right-0.5 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.text) }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.label }}</span>
                                             </template>
                                             <template v-else>{{ getRosterSymbol(staff.id, d.dateStr) }}</template>
-                                            <span v-if="getPublicOffOrderIn4Week(staff.id, d.dateStr)" class="absolute bottom-0 right-0.5 text-[8px] font-black leading-none" :class="getPublicOffOrderIn4Week(staff.id, d.dateStr) > (autoGenConfig.offDaysPer4Weeks || 8) ? 'text-rose-600' : 'text-emerald-800/80'">{{ getPublicOffOrderIn4Week(staff.id, d.dateStr) }}</span>
+                                            <span v-if="getPublicOffOrderIn4Week(staff.id, d.dateStr)" class="absolute bottom-0 right-0.5 text-[8px] font-black leading-none" :class="getPublicOffOrderIn4Week(staff.id, d.dateStr) > (autoGenConfig.offDaysPer4Weeks || 8) ? 'text-rose-600' : (symbolColorMode === 'monochrome' ? 'text-black/75' : 'text-emerald-800/80')">{{ getPublicOffOrderIn4Week(staff.id, d.dateStr) }}</span>
                                         </div>
-                                        <div v-else-if="getRequestSymbol(staff.id, d.dateStr)" class="w-full h-full rounded border border-dashed border-amber-400 bg-amber-50/70 flex items-center justify-center text-[10px] font-bold text-amber-800 pointer-events-none z-10 relative">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
+                                        <div v-else-if="getRequestSymbol(staff.id, d.dateStr)" :class="symbolColorMode === 'monochrome' ? 'border-slate-400 bg-transparent text-black' : 'border-amber-400 bg-amber-50/70 text-amber-800'" class="w-full h-full rounded border border-dashed flex items-center justify-center text-[10px] font-bold pointer-events-none z-10 relative">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
                                         <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-bold shadow-sm z-20 border pointer-events-none" :class="isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-100/95 text-amber-800 border-amber-300' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-100/95 text-rose-700 border-rose-300' : 'bg-emerald-100/90 text-emerald-700 border-emerald-200')"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
                                     </td>
                                     
@@ -435,7 +435,13 @@
                     </div>
                     <div class="flex items-center space-x-1.5 bg-slate-50 p-1.5 rounded-lg border border-slate-200 overflow-x-auto max-w-full">
                         <span class="text-xs font-bold text-slate-500 mr-1 shrink-0">スタンプ:</span>
-                        <button v-for="sym in requestPresetSymbols" :key="'req-'+sym.code" @click="selectedRequestSymbol = (selectedRequestSymbol === sym.code ? '' : sym.code)" :style="{ backgroundColor: sym.bg, color: sym.text }" :class="selectedRequestSymbol === sym.code ? 'ring-2 ring-indigo-600 font-black shadow scale-105' : 'opacity-80 hover:opacity-100'" class="px-2.5 py-1 rounded text-xs font-bold transition border border-slate-300 shrink-0">{{ sym.code }}</button>
+                        <button v-for="sym in requestPresetSymbols" :key="'req-'+sym.code" @click="selectedRequestSymbol = (selectedRequestSymbol === sym.code ? '' : sym.code)" :style="getRequestSymbolStyle(sym.code)" :class="selectedRequestSymbol === sym.code ? 'ring-2 ring-indigo-600 font-black shadow scale-105' : 'opacity-80 hover:opacity-100'" class="px-2.5 py-1 rounded text-xs font-bold transition border border-slate-300 shrink-0 min-w-[34px] h-[28px] relative flex items-center justify-center overflow-hidden">
+                            <template v-if="sym.half">
+                                <span class="absolute top-0.5 left-1 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.am.text) }">{{ sym.half.am.label }}</span>
+                                <span class="absolute bottom-0.5 right-1 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.pm.text) }">{{ sym.half.pm.label }}</span>
+                            </template>
+                            <template v-else>{{ sym.code }}</template>
+                        </button>
                         <button @click="selectedRequestSymbol = ''" :class="selectedRequestSymbol === '' ? 'bg-slate-700 text-white' : 'bg-slate-200 text-slate-600'" class="px-2 py-1 rounded text-xs font-bold transition shrink-0 ml-1">消去</button>
                         <button @click="showFloatingStamp = !showFloatingStamp" :class="showFloatingStamp ? 'bg-indigo-600 text-white' : 'bg-slate-200 text-slate-700'" class="px-2.5 py-1 rounded text-xs font-bold transition shrink-0 flex items-center ml-1"><i class="fa-solid fa-up-down-left-right mr-1"></i>フロート</button>
                         <button @click="askClearRequests" class="px-2.5 py-1 bg-rose-50 text-rose-700 rounded text-xs font-bold transition border border-rose-300 flex items-center ml-2 shrink-0"><i class="fa-solid fa-trash-can mr-1 text-rose-600"></i>希望全消去</button>
@@ -449,7 +455,13 @@
                         <button @click="showFloatingStamp = false" class="hover:text-rose-300 p-0.5 ml-1"><i class="fa-solid fa-xmark"></i></button>
                     </div>
                     <div class="grid grid-cols-3 gap-1.5 p-0.5">
-                        <button v-for="sym in requestPresetSymbols" :key="'freq-'+sym.code" @click="selectedRequestSymbol = (selectedRequestSymbol === sym.code ? '' : sym.code)" :style="{ backgroundColor: sym.bg, color: sym.text }" :class="selectedRequestSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 h-[32px] flex items-center justify-center">{{ sym.code }}</button>
+                        <button v-for="sym in requestPresetSymbols" :key="'freq-'+sym.code" @click="selectedRequestSymbol = (selectedRequestSymbol === sym.code ? '' : sym.code)" :style="getRequestSymbolStyle(sym.code)" :class="selectedRequestSymbol === sym.code ? 'ring-2 ring-indigo-600 scale-105 font-black shadow-md' : 'opacity-85 hover:opacity-100'" class="rounded-lg text-xs font-bold transition border border-slate-300 h-[32px] relative flex items-center justify-center overflow-hidden">
+                            <template v-if="sym.half">
+                                <span class="absolute top-0.5 left-1 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.am.text) }">{{ sym.half.am.label }}</span>
+                                <span class="absolute bottom-0.5 right-1 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.pm.text) }">{{ sym.half.pm.label }}</span>
+                            </template>
+                            <template v-else>{{ sym.code }}</template>
+                        </button>
                         <button @click="selectedRequestSymbol = ''" :class="selectedRequestSymbol === '' ? 'bg-slate-800 text-white' : 'bg-slate-200 text-slate-700'" class="py-1.5 rounded-lg text-xs font-bold transition col-span-3 mt-1">選択解除 (消去モード)</button>
                     </div>
                 </div>
@@ -471,7 +483,13 @@
                                     <td class="sticky-col-name bg-white group-hover:bg-indigo-50 group-hover:text-indigo-950 transition-colors border-b border-r border-slate-200 p-1 font-bold text-slate-800 text-left truncate" style="left: 0px;">{{ staff.name }}</td>
                                     <td class="sticky-col-team bg-white border-b border-r border-slate-200 p-0.5 text-center align-middle" style="left: 105px;"><span class="w-3.5 h-3.5 rounded-full inline-block border border-black/10" :style="{ backgroundColor: getTeamColor(staff.teamName).dot }"></span></td>
                                     <td v-for="d in daysInMonth" :key="'rq-c-'+staff.id+'-'+d.dateStr" @click="requestCellClicked(staff.id, d.dateStr)" @dblclick="requestCellDblClicked(staff.id, d.dateStr)" :class="[d.isCurrentMonth ? 'cursor-pointer hover:bg-amber-50 active:bg-amber-100' : 'bg-slate-100/50 opacity-60', d.dayOfWeek===0||d.isHoliday?'col-hol-inner':(d.dayOfWeek===6?'col-sat-inner':'')]" class="p-0.5 border-b border-r border-slate-200 text-center min-w-[32px] h-[34px] align-middle">
-                                        <div v-if="getRequestSymbol(staff.id, d.dateStr)" :style="getRequestSymbolStyle(getRequestSymbol(staff.id, d.dateStr))" class="w-full h-full rounded flex items-center justify-center font-bold text-xs shadow-sm relative z-10">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
+                                        <div v-if="getRequestSymbol(staff.id, d.dateStr)" :style="getRequestSymbolStyle(getRequestSymbol(staff.id, d.dateStr))" :class="symbolColorMode === 'monochrome' ? '' : 'shadow-sm'" class="w-full h-full rounded flex items-center justify-center font-bold text-xs relative z-10 overflow-hidden">
+                                            <template v-if="getSymbolObj(getRequestSymbol(staff.id, d.dateStr))?.half">
+                                                <span class="absolute top-0.5 left-0.5 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(getSymbolObj(getRequestSymbol(staff.id, d.dateStr)).half.am.text) }">{{ getSymbolObj(getRequestSymbol(staff.id, d.dateStr)).half.am.label }}</span>
+                                                <span class="absolute bottom-0.5 right-0.5 text-[8px] leading-none font-black" :style="{ color: getHalfLabelColor(getSymbolObj(getRequestSymbol(staff.id, d.dateStr)).half.pm.text) }">{{ getSymbolObj(getRequestSymbol(staff.id, d.dateStr)).half.pm.label }}</span>
+                                            </template>
+                                            <template v-else>{{ getRequestSymbol(staff.id, d.dateStr) }}</template>
+                                        </div>
                                     </td>
                                     <td class="border-b border-slate-200 font-bold text-amber-800 p-1 align-middle text-[11px]">{{ getStaffRequestCount(staff.id) }}件</td>
                                 </tr>
@@ -542,7 +560,7 @@
                                                     <span class="w-2 h-2 rounded-full mr-1.5 shrink-0" :style="{ backgroundColor: getTeamColor(s.teamName).dot }"></span>
                                                     <span class="truncate font-medium">{{ s.name }}</span>
                                                 </span>
-                                                <span class="text-teal-800 ml-1.5 font-bold shrink-0">[{{ s.shift }}]</span>
+                                                <span :class="symbolColorMode === 'monochrome' ? 'text-black' : 'text-teal-800'" class="ml-1.5 font-bold shrink-0">[{{ s.shift }}]</span>
                                             </div>
                                         </div>
                                     </td>
@@ -555,7 +573,7 @@
                                                     <span class="w-2 h-2 rounded-full mr-1.5 shrink-0" :style="{ backgroundColor: getTeamColor(s.teamName).dot }"></span>
                                                     <span class="truncate font-medium">{{ s.name }}</span>
                                                 </span>
-                                                <span class="text-indigo-800 ml-1.5 font-bold shrink-0">[{{ s.shift }}]</span>
+                                                <span :class="symbolColorMode === 'monochrome' ? 'text-black' : 'text-indigo-800'" class="ml-1.5 font-bold shrink-0">[{{ s.shift }}]</span>
                                             </div>
                                         </div>
                                     </td>
@@ -1242,9 +1260,22 @@
                     <div class="flex items-center space-x-3"><label class="text-xs font-bold text-slate-700">基準開始日:</label><input type="date" v-model="cycleStartDate" @change="autoSave" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-200"></div>
                 </div>
                 <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 max-w-5xl flex-1 min-h-0 flex flex-col shrink-0">
-                    <div class="flex items-center justify-between mb-1">
+                    <div class="flex items-center justify-between mb-2">
                         <h2 class="font-bold text-slate-800 text-sm">勤務記号設定（勤務記号・表示順・ページ・希望入力）</h2>
                         <button @click="addSymbol" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs transition shadow-sm"><i class="fa-solid fa-plus mr-1"></i>記号追加</button>
+                    </div>
+                    <div class="mb-2.5 p-2.5 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-2.5" :class="symbolColorMode === 'monochrome' ? 'bg-slate-100 border-slate-300' : 'bg-indigo-50/60 border-indigo-200'">
+                        <div class="min-w-0">
+                            <div class="flex items-center gap-2">
+                                <span class="text-xs font-extrabold text-slate-800">記号の表示カラーモード</span>
+                                <span class="text-[10px] font-bold px-1.5 py-0.5 rounded-full border" :class="symbolColorMode === 'monochrome' ? 'bg-slate-800 text-white border-slate-800' : 'bg-indigo-100 text-indigo-800 border-indigo-200'">{{ symbolColorMode === 'monochrome' ? 'モノクロ適用中' : 'カラー適用中' }}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-600 mt-0.5 leading-relaxed">モノクロモードにすると、すべての記号が背景なし（土日祝日はもとの色）・文字は黒になります。カラーモードに戻すともとの配色に戻ります。</p>
+                        </div>
+                        <div class="inline-flex rounded-lg bg-white p-0.5 border border-slate-300 shadow-sm shrink-0 self-start sm:self-center">
+                            <button type="button" @click="setSymbolColorMode('color')" :class="symbolColorMode === 'color' ? 'bg-indigo-600 text-white shadow' : 'text-slate-600 hover:bg-slate-100'" class="px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap"><i class="fa-solid fa-palette mr-1"></i>カラーモード</button>
+                            <button type="button" @click="setSymbolColorMode('monochrome')" :class="symbolColorMode === 'monochrome' ? 'bg-slate-900 text-white shadow' : 'text-slate-600 hover:bg-slate-100'" class="px-3 py-1.5 rounded-md text-xs font-bold transition whitespace-nowrap"><i class="fa-solid fa-circle-half-stroke mr-1"></i>モノクロモード</button>
+                        </div>
                     </div>
                     <p class="text-[11px] text-slate-500 mb-2">※希望入力画面では「休」（公休・年休・祝休のいずれか）に加えて、「希望入力」にチェックを入れた記号を選択できます。</p>
                     <div class="overflow-x-auto flex-1">
@@ -1253,10 +1284,10 @@
                             <tbody class="divide-y divide-slate-200">
                                 <tr v-for="(sym, symIdx) in symbols" :key="'sym-'+sym.id" class="hover:bg-slate-50 transition-colors">
                                     <td class="p-1.5 text-center align-middle"><div class="flex items-center justify-center space-x-1"><button @click="moveSymbolUp(symIdx)" :disabled="symIdx === 0" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-up"></i></button><button @click="moveSymbolDown(symIdx)" :disabled="symIdx === symbols.length - 1" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-down"></i></button></div></td>
-                                    <td class="p-1.5 text-center align-middle border-l border-slate-200"><div :style="getSymbolStyle(sym.code)" class="w-7 h-7 rounded mx-auto flex items-center justify-center font-bold border border-slate-300 text-xs shadow-sm relative overflow-hidden">
+                                    <td class="p-1.5 text-center align-middle border-l border-slate-200"><div :style="getSymbolStyle(sym.code)" :class="symbolColorMode === 'monochrome' ? '' : 'shadow-sm'" class="w-7 h-7 rounded mx-auto flex items-center justify-center font-bold border border-slate-300 text-xs relative overflow-hidden">
                                         <template v-if="sym.half">
-                                            <span class="absolute top-0 left-0.5 text-[7px] leading-none font-black" :style="{ color: sym.half.am.text }">{{ sym.half.am.label }}</span>
-                                            <span class="absolute bottom-0 right-0.5 text-[7px] leading-none font-black" :style="{ color: sym.half.pm.text }">{{ sym.half.pm.label }}</span>
+                                            <span class="absolute top-0 left-0.5 text-[7px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.am.text) }">{{ sym.half.am.label }}</span>
+                                            <span class="absolute bottom-0 right-0.5 text-[7px] leading-none font-black" :style="{ color: getHalfLabelColor(sym.half.pm.text) }">{{ sym.half.pm.label }}</span>
                                         </template>
                                         <template v-else>{{ sym.code }}</template>
                                     </div></td>
@@ -1272,7 +1303,7 @@
                                     <td class="p-1.5 align-middle border-l border-slate-200"><input type="text" v-model="sym.name" @change="autoSave" class="w-24 border border-slate-300 rounded px-1.5 py-0.5 outline-none focus:border-indigo-400"></td>
                                     <td class="p-1.5 align-middle border-l border-slate-200">
                                         <div v-if="sym.half" class="text-[11px] text-slate-500">半日2色（斜線表示）</div>
-                                        <div v-else class="flex flex-wrap items-center gap-1.5">
+                                        <div v-else :class="symbolColorMode === 'monochrome' ? 'opacity-60' : ''" class="flex flex-wrap items-center gap-1.5">
                                             <div class="flex flex-wrap items-center gap-1">
                                                 <button v-for="cp in symbolColorPresets" :key="cp.name" type="button" @click="applySymbolColorPreset(sym, cp)" :title="cp.name" :style="{ backgroundColor: cp.bg, color: cp.text }" :class="sym.bg.toLowerCase() === cp.bg.toLowerCase() && sym.text.toLowerCase() === cp.text.toLowerCase() ? 'ring-2 ring-indigo-600 scale-110' : 'hover:scale-110 opacity-90'" class="w-5 h-5 rounded-full border border-slate-300 flex items-center justify-center text-[9px] font-black transition shadow-sm">あ</button>
                                             </div>
@@ -1448,6 +1479,7 @@
                 const selectedSymbol = ref('‥');
                 const selectedRequestSymbol = ref('休');
                 const cycleStartDate = ref('2026-09-01');
+                const symbolColorMode = ref('color'); // 'color' | 'monochrome'
 
                 const showFloatingStamp = ref(true);
                 const floatingPos = reactive({ x: Math.max(16, (window.innerWidth || 1000) - 280), y: 160 });
@@ -1481,6 +1513,10 @@
                 const applySymbolColorPreset = (sym, preset) => {
                     sym.bg = preset.bg;
                     sym.text = preset.text;
+                    autoSave();
+                };
+                const setSymbolColorMode = (mode) => {
+                    symbolColorMode.value = mode === 'monochrome' ? 'monochrome' : 'color';
                     autoSave();
                 };
 
@@ -1727,8 +1763,16 @@
                 });
 
                 const getSymbolObj = (c) => symbols.find(s => s.code === c);
+                const getHalfLabelColor = (color) => (symbolColorMode.value === 'monochrome' ? '#000000' : color);
                 const getSymbolStyle = (c) => {
                     const s = getSymbolObj(c);
+                    if (symbolColorMode.value === 'monochrome') {
+                        if (s && s.half && s.half.am && s.half.pm) {
+                            const bg = 'linear-gradient(135deg, transparent 0%, transparent 48.5%, #64748b 48.5%, #64748b 51.5%, transparent 51.5%, transparent 100%)';
+                            return { background: bg, color: '#000000' };
+                        }
+                        return { backgroundColor: 'transparent', color: '#000000' };
+                    }
                     if (!s) return { backgroundColor: '#f1f5f9', color: '#475569' };
                     if (s.half && s.half.am && s.half.pm) {
                         const bg = `linear-gradient(135deg, ${s.half.am.bg} 0%, ${s.half.am.bg} 48.5%, #94a3b8 48.5%, #94a3b8 51.5%, ${s.half.pm.bg} 51.5%, ${s.half.pm.bg} 100%)`;
@@ -1751,6 +1795,13 @@
                     return sym.category === cat ? 1 : 0;
                 };
                 const getRequestSymbolStyle = (c) => {
+                    if (symbolColorMode.value === 'monochrome') {
+                        const sym = getSymbolObj(c);
+                        if (sym && sym.half && sym.half.am && sym.half.pm) {
+                            return getSymbolStyle(c);
+                        }
+                        return { backgroundColor: 'transparent', color: '#000000' };
+                    }
                     if (c === '休') return { backgroundColor: '#d1fae5', color: '#065f46' };
                     const sym = getSymbolObj(c);
                     if (sym) return getSymbolStyle(c);
@@ -2136,6 +2187,7 @@
                     if (!data || typeof data !== 'object') return;
                     if (data.roomId !== undefined) currentRoomId.value = data.roomId;
                     if (data.cycleStartDate) cycleStartDate.value = data.cycleStartDate;
+                    symbolColorMode.value = data.symbolColorMode === 'monochrome' ? 'monochrome' : 'color';
 
                     if (Array.isArray(data.staffList)) {
                         staffList.splice(0, staffList.length, ...data.staffList.map(s => ({
@@ -2244,7 +2296,8 @@
                             rules,
                             autoGenConfig,
                             learningData,
-                            cycleStartDate: cycleStartDate.value
+                            cycleStartDate: cycleStartDate.value,
+                            symbolColorMode: symbolColorMode.value
                         };
                         localStorage.setItem(getStorageKey(), JSON.stringify(payload));
                     } catch (err) {
@@ -2343,6 +2396,7 @@
                         learningData.learnedMonths.splice(0, learningData.learnedMonths.length);
                         Object.keys(learningData.monthlySnapshots).forEach(k => delete learningData.monthlySnapshots[k]);
                         cycleStartDate.value = '2026-09-01';
+                        symbolColorMode.value = 'color';
                         confirmDialog.show = false;
                         showToast('データを初期状態にリセットしました');
                         return;
@@ -4525,7 +4579,7 @@
                 const getComboSymbolName = (c) => groupOptions.find(g=>g.value===c)?.label || getSymbolObj(c)?.code || c;
                 
                 const exportData = () => {
-                    const dataStr = JSON.stringify({ roomId: currentRoomId.value, staffList, symbols, rosterData, requestData, rules, autoGenConfig, learningData, cycleStartDate: cycleStartDate.value }, null, 2);
+                    const dataStr = JSON.stringify({ roomId: currentRoomId.value, staffList, symbols, rosterData, requestData, rules, autoGenConfig, learningData, cycleStartDate: cycleStartDate.value, symbolColorMode: symbolColorMode.value }, null, 2);
                     const now = new Date();
                     const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
                     const fileName = `${dateStr}_勤務シフト.json`;
@@ -4577,9 +4631,9 @@
                 });
 
                 return {
-                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, showAutoGenModeModal, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, symbolColorPresets, requestPresetSymbols, staffList, rosterData, requestData, rules, actingLeaderRoleOptions, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
+                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, symbolColorMode, showFloatingStamp, showAutoGenModeModal, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, symbolColorPresets, requestPresetSymbols, staffList, rosterData, requestData, rules, actingLeaderRoleOptions, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, applySymbolColorPreset, toggleActingLeaderRole, isEligibleActingLeader, getPublicOffOrderIn4Week, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, openAutoGenModeModal, runAutoGenWithMode, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, getHalfLabelColor, setSymbolColorMode, applySymbolColorPreset, toggleActingLeaderRole, isEligibleActingLeader, getPublicOffOrderIn4Week, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, openAutoGenModeModal, runAutoGenWithMode, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
