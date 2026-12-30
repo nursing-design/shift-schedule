@@ -2533,6 +2533,16 @@
                     const getConsecWorkAfter = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx + 1; i < allDays.length; i++) { if (isWorkShift(rosterData[staffId]?.[allDays[i].dateStr])) c++; else break; } return c; };
                     const getDaysSinceLastPublicOff = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (isPublicOffShift(rosterData[staffId]?.[allDays[i].dateStr])) break; c++; } return c; };
                     const getDaysSinceLastNight = (staffId, allDayIdx) => { let c = 0; for (let i = allDayIdx - 1; i >= 0; i--) { if (rosterData[staffId]?.[allDays[i].dateStr] === '＜') return c; c++; } return 99; };
+                    const getMinNightInterval = (staffId, allDayIdx) => {
+                        let minDiff = 99;
+                        for (let i = allDayIdx - 1; i >= 0; i--) {
+                            if (rosterData[staffId]?.[allDays[i].dateStr] === '＜') { minDiff = Math.min(minDiff, allDayIdx - i); break; }
+                        }
+                        for (let i = allDayIdx + 1; i < allDays.length; i++) {
+                            if (rosterData[staffId]?.[allDays[i].dateStr] === '＜') { minDiff = Math.min(minDiff, i - allDayIdx); break; }
+                        }
+                        return minDiff;
+                    };
                     
                     const get4WeekPublicOffStats = (staffId, dateStr) => {
                         const { dates } = get4WeekCycleDates(dateStr);
@@ -2560,7 +2570,11 @@
                             if (sameTeam) cost += 45;
                         }
 
-                        cost -= Math.min(14, getDaysSinceLastNight(s.id, allIdx)) * 3;
+                        const minGap = getMinNightInterval(s.id, allIdx);
+                        if (minGap <= 3) cost += 260;
+                        else if (minGap === 4) cost += 140;
+                        else if (minGap === 5) cost += 50;
+                        cost -= Math.min(14, minGap) * 12;
                         cost += getConsecWorkBefore(s.id, allIdx) * 4;
 
                         if (useLearn) {
@@ -2700,10 +2714,16 @@
                                 if (autoGenConfig.balanceNightTeams && currentNightStaff.some(other => isPairViolatingScope(s, other, 'night'))) return false;
                                 return true;
                             });
-                            let candidates = baseCandidates.filter(s => !wouldViolateNgCombo(s.id, makeNightPlacements(s.id, cIdx, allIdx), 'all'));
+                            const ngAllPool = baseCandidates.filter(s => !wouldViolateNgCombo(s.id, makeNightPlacements(s.id, cIdx, allIdx), 'all'));
+                            let candidates = ngAllPool.filter(s => getMinNightInterval(s.id, allIdx) >= 5);
+                            if (candidates.length === 0) candidates = ngAllPool.filter(s => getMinNightInterval(s.id, allIdx) >= 4);
+                            if (candidates.length === 0) candidates = ngAllPool;
                             let usedSoftNg = false;
                             if (candidates.length === 0) {
-                                candidates = baseCandidates.filter(s => !wouldViolateNgCombo(s.id, makeNightPlacements(s.id, cIdx, allIdx), 'strict'));
+                                const ngStrictPool = baseCandidates.filter(s => !wouldViolateNgCombo(s.id, makeNightPlacements(s.id, cIdx, allIdx), 'strict'));
+                                candidates = ngStrictPool.filter(s => getMinNightInterval(s.id, allIdx) >= 5);
+                                if (candidates.length === 0) candidates = ngStrictPool.filter(s => getMinNightInterval(s.id, allIdx) >= 4);
+                                if (candidates.length === 0) candidates = ngStrictPool;
                                 if (candidates.length > 0) usedSoftNg = true;
                             }
                             if (candidates.length === 0) break;
