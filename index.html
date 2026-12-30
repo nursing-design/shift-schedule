@@ -104,6 +104,42 @@
             </div>
         </transition>
 
+        <!-- 自動生成モード選択モーダル -->
+        <transition name="fade">
+            <div v-if="showAutoGenModeModal" @click="showAutoGenModeModal = false" class="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm no-print">
+                <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 p-5 max-w-md w-full space-y-4" @click.stop>
+                    <div class="flex items-start space-x-3 text-indigo-600">
+                        <div class="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center shrink-0 mt-0.5">
+                            <i class="fa-solid fa-brain text-lg"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <h3 class="font-extrabold text-slate-800 text-sm sm:text-base">自動生成の方法を選択</h3>
+                            <p class="text-xs text-slate-600 mt-1 leading-relaxed">{{ currentYear }}年{{ currentMonth }}月の勤務表を自動生成します。既存の入力シフトの扱いを選んでください（前月・翌月は変更されません）。</p>
+                        </div>
+                    </div>
+                    <div class="space-y-2">
+                        <button @click="runAutoGenWithMode(false)" class="w-full text-left p-3 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 transition flex items-center justify-between group">
+                            <div>
+                                <div class="font-extrabold text-indigo-950 text-xs sm:text-sm">空欄のみ埋める</div>
+                                <div class="text-[11px] text-indigo-700 mt-0.5">すでに入力されているシフトを残し、空欄だけ自動生成します</div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-indigo-400 group-hover:translate-x-0.5 transition"></i>
+                        </button>
+                        <button @click="runAutoGenWithMode(true)" class="w-full text-left p-3 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 transition flex items-center justify-between group">
+                            <div>
+                                <div class="font-extrabold text-amber-950 text-xs sm:text-sm">希望以外を再生成</div>
+                                <div class="text-[11px] text-amber-800 mt-0.5">希望入力以外の既存シフトをクリアして新しく自動生成します</div>
+                            </div>
+                            <i class="fa-solid fa-chevron-right text-amber-500 group-hover:translate-x-0.5 transition"></i>
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-end pt-2 border-t border-slate-100">
+                        <button @click="showAutoGenModeModal = false" class="px-3.5 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 rounded-xl transition">キャンセル</button>
+                    </div>
+                </div>
+            </div>
+        </transition>
+
         <!-- 年休残日数ツールチップ -->
         <transition name="fade">
             <div v-if="hoverTooltip.show && hoverTooltip.staff" :style="{ left: hoverTooltip.x + 'px', top: hoverTooltip.y + 'px' }" class="portal-tooltip fixed z-[9999] w-64 bg-slate-900 text-white text-xs rounded-xl shadow-2xl p-3 border border-slate-700 pointer-events-none no-print">
@@ -175,7 +211,7 @@
                                     <i class="fa-solid fa-users w-4 mr-2 text-sky-400"></i>スタッフ設定
                                 </button>
                                 <button @click="selectTabFromMenu('settings')" :class="activeTab === 'settings' ? 'bg-indigo-700 text-white font-bold' : 'text-slate-200 hover:bg-indigo-950'" class="w-full text-left px-3.5 py-2 flex items-center transition">
-                                    <i class="fa-solid fa-gear w-4 mr-2 text-amber-400"></i>勤務設定
+                                    <i class="fa-solid fa-gear w-4 mr-2 text-amber-400"></i>勤務記号設定
                                 </button>
                                 <button @click="selectTabFromMenu('rules')" :class="activeTab === 'rules' ? 'bg-indigo-700 text-white font-bold' : 'text-slate-200 hover:bg-indigo-950'" class="w-full text-left px-3.5 py-2 flex items-center transition">
                                     <i class="fa-solid fa-triangle-exclamation w-4 mr-2 text-rose-400"></i>勤務ルール
@@ -224,7 +260,7 @@
                                 <span v-if="violationCount > 0" class="ml-1 bg-rose-500 text-white text-[10px] px-1.5 py-0.5 rounded-full font-black animate-pulse">{{ violationCount }}</span>
                             </button>
                             <button @click="syncRequestsToRoster" class="px-2.5 py-1.5 bg-amber-500 hover:bg-amber-600 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center"><i class="fa-solid fa-wand-magic-sparkles mr-1 text-xs"></i>希望反映</button>
-                            <button @click="autoGenerateSchedule" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center" title="ガイドラインと設定に基づき自動作成"><i class="fa-solid fa-brain mr-1 text-xs"></i>自動生成</button>
+                            <button @click="openAutoGenModeModal" class="px-2.5 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm transition flex items-center" title="ガイドラインと設定に基づき自動作成"><i class="fa-solid fa-brain mr-1 text-xs"></i>自動生成</button>
                             <button @click="learnCurrentMonth" :class="isCurrentMonthLearned ? 'bg-violet-700 hover:bg-violet-800 text-white ring-2 ring-violet-300' : 'bg-violet-600 hover:bg-violet-700 text-white'" class="px-2.5 py-1.5 rounded-lg text-xs font-bold shadow-sm transition flex items-center" title="完成した今月の勤務表の傾向を次回の自動生成用に学習します">
                                 <i class="fa-solid fa-graduation-cap mr-1 text-xs"></i>{{ isCurrentMonthLearned ? '学習済(更新)' : 'この月を学習' }}
                             </button>
@@ -699,7 +735,7 @@
                         <button @click="applyJnaStandardPreset" class="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-bold rounded-xl text-xs transition flex items-center">
                             <i class="fa-solid fa-shield-heart mr-1.5 text-emerald-600"></i>看護協会推奨値をセット
                         </button>
-                        <button @click="autoGenerateSchedule(); activeTab = 'main'" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center">
+                        <button @click="openAutoGenModeModal" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl text-xs shadow-md transition flex items-center">
                             <i class="fa-solid fa-wand-magic-sparkles mr-1.5"></i>この条件で今すぐ自動生成
                         </button>
                     </div>
@@ -948,7 +984,7 @@
                                         <span class="font-extrabold text-emerald-950 flex items-center">
                                             <i class="fa-solid fa-calendar-check mr-1.5 text-emerald-600"></i>4週間サイクル公休数（祝日『◎』は別枠）
                                         </span>
-                                        <span class="text-[10px] text-emerald-700 block mt-0.5">勤務設定の4週基準日（{{ cycleStartDate }}）からの28日間に割り当てる公休（○）の数</span>
+                                        <span class="text-[10px] text-emerald-700 block mt-0.5">勤務記号設定の4週基準日（{{ cycleStartDate }}）からの28日間に割り当てる公休（○）の数</span>
                                     </div>
                                     <div class="flex items-center space-x-1 shrink-0">
                                         <input type="number" min="4" max="12" v-model.number="autoGenConfig.offDaysPer4Weeks" @change="autoSave" class="w-14 border border-emerald-400 rounded px-2 py-1 text-center font-black text-emerald-950 bg-white outline-none focus:ring-2 focus:ring-emerald-300">
@@ -991,17 +1027,6 @@
                                     </select>
                                     <span class="text-[10px] text-purple-700 block">※公休（○）には祝日は含まれません</span>
                                 </div>
-                            </div>
-
-                            <div class="p-2.5 bg-slate-50 rounded-xl border border-slate-200 flex items-center justify-between text-xs">
-                                <div>
-                                    <span class="font-bold text-slate-800 block">生成時の上書きモード（当月のみ対象）</span>
-                                    <span class="text-[10px] text-slate-500">前月・翌月の表示列は変更されません</span>
-                                </div>
-                                <select v-model="autoGenConfig.overwriteExisting" @change="autoSave" class="border border-slate-300 rounded px-2 py-1 font-bold text-xs bg-white outline-none">
-                                    <option :value="false">空欄のみ埋める</option>
-                                    <option :value="true">希望以外を再生成</option>
-                                </select>
                             </div>
 
                             <div class="space-y-2 text-xs pt-1">
@@ -1176,13 +1201,14 @@
                     <div class="flex items-center space-x-3"><label class="text-xs font-bold text-slate-700">基準開始日:</label><input type="date" v-model="cycleStartDate" @change="autoSave" class="border border-slate-300 rounded px-2.5 py-1 text-xs font-bold outline-none focus:ring-2 focus:ring-indigo-200"></div>
                 </div>
                 <div class="bg-white p-4 rounded-xl shadow-sm border border-slate-200 max-w-5xl flex-1 min-h-0 flex flex-col shrink-0">
-                    <div class="flex items-center justify-between mb-2">
-                        <h2 class="font-bold text-slate-800 text-sm">勤務設定（勤務記号・表示順・ページ）</h2>
+                    <div class="flex items-center justify-between mb-1">
+                        <h2 class="font-bold text-slate-800 text-sm">勤務記号設定（勤務記号・表示順・ページ・希望入力）</h2>
                         <button @click="addSymbol" class="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-lg text-xs transition shadow-sm"><i class="fa-solid fa-plus mr-1"></i>記号追加</button>
                     </div>
+                    <p class="text-[11px] text-slate-500 mb-2">※希望入力画面では「休」（公休・年休・祝休のいずれか）に加えて、「希望入力」にチェックを入れた記号を選択できます。</p>
                     <div class="overflow-x-auto flex-1">
                         <table class="w-full text-xs text-left border-collapse border border-slate-200 bg-white">
-                            <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-1.5 text-center">順序</th><th class="p-1.5 text-center border-l border-slate-200">見本</th><th class="p-1.5 border-l border-slate-200">記号</th><th class="p-1.5 text-center border-l border-slate-200">ページ</th><th class="p-1.5 border-l border-slate-200">名称</th><th class="p-1.5 border-l border-slate-200">配色（おすすめ色 / 詳細設定）</th><th class="p-1.5 border-l border-slate-200">集計区分</th><th class="p-1.5 text-center border-l border-slate-200">削除</th></tr></thead>
+                            <thead><tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-300"><th class="p-1.5 text-center">順序</th><th class="p-1.5 text-center border-l border-slate-200">見本</th><th class="p-1.5 border-l border-slate-200">記号</th><th class="p-1.5 text-center border-l border-slate-200">ページ</th><th class="p-1.5 border-l border-slate-200">名称</th><th class="p-1.5 border-l border-slate-200">配色（おすすめ色 / 詳細設定）</th><th class="p-1.5 border-l border-slate-200">集計区分</th><th class="p-1.5 text-center border-l border-slate-200" title="希望入力画面で選択可能にする">希望入力</th><th class="p-1.5 text-center border-l border-slate-200">削除</th></tr></thead>
                             <tbody class="divide-y divide-slate-200">
                                 <tr v-for="(sym, symIdx) in symbols" :key="'sym-'+sym.id" class="hover:bg-slate-50 transition-colors">
                                     <td class="p-1.5 text-center align-middle"><div class="flex items-center justify-center space-x-1"><button @click="moveSymbolUp(symIdx)" :disabled="symIdx === 0" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-up"></i></button><button @click="moveSymbolDown(symIdx)" :disabled="symIdx === symbols.length - 1" class="p-1 bg-slate-100 hover:bg-slate-200 disabled:opacity-25 rounded text-[10px] transition"><i class="fa-solid fa-chevron-down"></i></button></div></td>
@@ -1219,6 +1245,9 @@
                                         <select v-model="sym.category" @change="autoSave" class="border border-slate-300 rounded px-1.5 py-0.5 text-xs bg-slate-50 outline-none">
                                             <option value="day">日勤グループ</option><option value="mid">中勤グループ</option><option value="night">入り(夜勤)</option><option value="post_night">明け</option><option value="committee">委員会</option><option value="training">研修</option><option value="off_pub">公休</option><option value="off_paid">年休(有休)</option><option value="off_hol">祝休</option><option value="off_holiday">汎用休日</option><option value="half">半日(0.5ずつ集計)</option><option value="none">対象外</option>
                                         </select>
+                                    </td>
+                                    <td class="p-1.5 text-center align-middle border-l border-slate-200">
+                                        <input type="checkbox" v-model="sym.allowInRequest" @change="autoSave" class="w-4 h-4 accent-indigo-600 rounded cursor-pointer" title="希望入力画面で選べるようにする">
                                     </td>
                                     <td class="p-1.5 text-center align-middle border-l border-slate-200"><button @click="removeSymbol(sym.id)" class="text-rose-600 hover:text-rose-800 transition p-1"><i class="fa-solid fa-trash-can"></i></button></td>
                                 </tr>
@@ -1258,7 +1287,7 @@
                             <div>
                                 <span class="bg-indigo-600 text-white font-black px-2 py-0.5 rounded text-[10px]">STEP 2</span>
                                 <h4 class="font-bold text-slate-800 text-sm mt-2 mb-1">ルール・人数設定</h4>
-                                <p class="text-slate-600 leading-relaxed">「<b>勤務設定</b>」「<b>勤務ルール</b>」「<b>自動生成・学習設定</b>」で4週基準日・禁止ペア・曜日別必要人数を設定します。</p>
+                                <p class="text-slate-600 leading-relaxed">「<b>勤務記号設定</b>」「<b>勤務ルール</b>」「<b>自動生成・学習設定</b>」で4週基準日・禁止ペア・曜日別必要人数を設定します。</p>
                             </div>
                             <button @click="activeTab = 'autoGenConfig'" class="mt-3 w-full py-1.5 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg font-bold transition">自動生成設定を開く</button>
                         </div>
@@ -1331,7 +1360,7 @@
                                 <span>スタッフの追加・並び替え、チーム色分け、役職、<b>中勤・夜勤の可否</b>を設定します。CSVでの一括入出力も可能です。※役職が「<b>補助者</b>」の方は自動生成および下部カウントから除外されます。</span>
                             </li>
                             <li class="flex items-start">
-                                <span class="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded mr-2 shrink-0">2. 勤務設定</span>
+                                <span class="bg-amber-100 text-amber-900 font-bold px-2 py-0.5 rounded mr-2 shrink-0">2. 勤務記号設定</span>
                                 <span><b>4週間サイクルの基準開始日</b>と、勤務記号の色や名称、<b>表示ページ(P1~P4)</b>をカスタマイズできます。</span>
                             </li>
                             <li class="flex items-start">
@@ -1414,33 +1443,35 @@
                     autoSave();
                 };
 
+                const defaultRequestCodes = ['‥', '中', '委', '研', '出', '年'];
+
                 const defaultHalfSymbols = [
-                    { id: 's_half_dc', code: '‥/委', name: '日勤/委員会', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' } } },
-                    { id: 's_half_cd', code: '委/‥', name: '委員会/日勤', bg: '#e0f2fe', text: '#075985', category: 'half', page: 2, half: { am: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
-                    { id: 's_half_dt', code: '‥/研', name: '日勤/研修', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '研', bg: '#ccfbf1', text: '#115e59', cat: 'training' } } },
-                    { id: 's_half_td', code: '研/‥', name: '研修/日勤', bg: '#ccfbf1', text: '#115e59', category: 'half', page: 2, half: { am: { label: '研', bg: '#ccfbf1', text: '#115e59', cat: 'training' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
-                    { id: 's_half_db', code: '‥/出', name: '日勤/出張', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '出', bg: '#fce7f3', text: '#9d174d', cat: 'training' } } },
-                    { id: 's_half_bd', code: '出/‥', name: '出張/日勤', bg: '#fce7f3', text: '#9d174d', category: 'half', page: 2, half: { am: { label: '出', bg: '#fce7f3', text: '#9d174d', cat: 'training' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
-                    { id: 's_half_dp', code: '‥/年', name: '日勤/年休', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '年', bg: '#bae6fd', text: '#0369a1', cat: 'off_paid' } } },
-                    { id: 's_half_pd', code: '年/‥', name: '年休/日勤', bg: '#bae6fd', text: '#0369a1', category: 'half', page: 2, half: { am: { label: '年', bg: '#bae6fd', text: '#0369a1', cat: 'off_paid' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } }
+                    { id: 's_half_dc', code: '‥/委', name: '日勤/委員会', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' } } },
+                    { id: 's_half_cd', code: '委/‥', name: '委員会/日勤', bg: '#e0f2fe', text: '#075985', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '委', bg: '#e0f2fe', text: '#075985', cat: 'committee' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
+                    { id: 's_half_dt', code: '‥/研', name: '日勤/研修', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '研', bg: '#ccfbf1', text: '#115e59', cat: 'training' } } },
+                    { id: 's_half_td', code: '研/‥', name: '研修/日勤', bg: '#ccfbf1', text: '#115e59', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '研', bg: '#ccfbf1', text: '#115e59', cat: 'training' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
+                    { id: 's_half_db', code: '‥/出', name: '日勤/出張', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '出', bg: '#fce7f3', text: '#9d174d', cat: 'training' } } },
+                    { id: 's_half_bd', code: '出/‥', name: '出張/日勤', bg: '#fce7f3', text: '#9d174d', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '出', bg: '#fce7f3', text: '#9d174d', cat: 'training' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } },
+                    { id: 's_half_dp', code: '‥/年', name: '日勤/年休', bg: '#fef3c7', text: '#92400e', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' }, pm: { label: '年', bg: '#bae6fd', text: '#0369a1', cat: 'off_paid' } } },
+                    { id: 's_half_pd', code: '年/‥', name: '年休/日勤', bg: '#bae6fd', text: '#0369a1', category: 'half', page: 2, allowInRequest: false, half: { am: { label: '年', bg: '#bae6fd', text: '#0369a1', cat: 'off_paid' }, pm: { label: '‥', bg: '#fef3c7', text: '#92400e', cat: 'day' } } }
                 ];
 
                 const defaultSymbols = [
-                    { id: 's_day', code: '‥', name: '日勤', bg: '#fef3c7', text: '#92400e', category: 'day', page: 0 },
-                    { id: 's_mid', code: '中', name: '中勤', bg: '#fef08a', text: '#713f12', category: 'mid', page: 0 },
-                    { id: 's_night', code: '＜', name: '入り', bg: '#e0e7ff', text: '#3730a3', category: 'night', page: 0 },
-                    { id: 's_post', code: '＞', name: '明け', bg: '#e0e7ff', text: '#3730a3', category: 'post_night', page: 0 },
-                    { id: 's_pub', code: '○', name: '公休', bg: '#d1fae5', text: '#065f46', category: 'off_pub', page: 0 },
-                    { id: 's_paid', code: '年', name: '年休', bg: '#bae6fd', text: '#0369a1', category: 'off_paid', page: 0 },
-                    { id: 's_hol', code: '◎', name: '祝休', bg: '#f3e8ff', text: '#6b21a8', category: 'off_hol', page: 0 },
-                    { id: 's_comm', code: '委', name: '委員会', bg: '#e0f2fe', text: '#075985', category: 'committee', page: 0 },
-                    { id: 's_train', code: '研', name: '研修', bg: '#ccfbf1', text: '#115e59', category: 'training', page: 0 },
-                    { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0 },
-                    { id: 's_sum1', code: '夏1', name: '夏休1', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
-                    { id: 's_sum2', code: '夏2', name: '夏休2', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
-                    { id: 's_sum3', code: '夏3', name: '夏休3', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
-                    { id: 's_sum4', code: '夏4', name: '夏休4', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
-                    { id: 's_sum5', code: '夏5', name: '夏休5', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1 },
+                    { id: 's_day', code: '‥', name: '日勤', bg: '#fef3c7', text: '#92400e', category: 'day', page: 0, allowInRequest: true },
+                    { id: 's_mid', code: '中', name: '中勤', bg: '#fef08a', text: '#713f12', category: 'mid', page: 0, allowInRequest: true },
+                    { id: 's_night', code: '＜', name: '入り', bg: '#e0e7ff', text: '#3730a3', category: 'night', page: 0, allowInRequest: false },
+                    { id: 's_post', code: '＞', name: '明け', bg: '#e0e7ff', text: '#3730a3', category: 'post_night', page: 0, allowInRequest: false },
+                    { id: 's_pub', code: '○', name: '公休', bg: '#d1fae5', text: '#065f46', category: 'off_pub', page: 0, allowInRequest: false },
+                    { id: 's_paid', code: '年', name: '年休', bg: '#bae6fd', text: '#0369a1', category: 'off_paid', page: 0, allowInRequest: true },
+                    { id: 's_hol', code: '◎', name: '祝休', bg: '#f3e8ff', text: '#6b21a8', category: 'off_hol', page: 0, allowInRequest: false },
+                    { id: 's_comm', code: '委', name: '委員会', bg: '#e0f2fe', text: '#075985', category: 'committee', page: 0, allowInRequest: true },
+                    { id: 's_train', code: '研', name: '研修', bg: '#ccfbf1', text: '#115e59', category: 'training', page: 0, allowInRequest: true },
+                    { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0, allowInRequest: true },
+                    { id: 's_sum1', code: '夏1', name: '夏休1', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1, allowInRequest: false },
+                    { id: 's_sum2', code: '夏2', name: '夏休2', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1, allowInRequest: false },
+                    { id: 's_sum3', code: '夏3', name: '夏休3', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1, allowInRequest: false },
+                    { id: 's_sum4', code: '夏4', name: '夏休4', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1, allowInRequest: false },
+                    { id: 's_sum5', code: '夏5', name: '夏休5', bg: '#ffedd5', text: '#c2410c', category: 'off_holiday', page: 1, allowInRequest: false },
                     ...defaultHalfSymbols
                 ];
                 const symbols = reactive(JSON.parse(JSON.stringify(defaultSymbols)));
@@ -1453,13 +1484,9 @@
                 });
                 const paginatedSymbols = computed(() => symbols.filter(s => (s.page || 0) === stampPage.value));
 
-                const requestPresetSymbols = reactive([
-                    { code: '‥', bg: '#fef3c7', text: '#92400e' },
-                    { code: '委', bg: '#e0f2fe', text: '#075985' },
-                    { code: '研', bg: '#ccfbf1', text: '#115e59' },
-                    { code: '出', bg: '#fce7f3', text: '#9d174d' },
+                const requestPresetSymbols = computed(() => [
                     { code: '休', bg: '#d1fae5', text: '#065f46' },
-                    { code: '年', bg: '#bae6fd', text: '#0369a1' }
+                    ...symbols.filter(s => s.allowInRequest)
                 ]);
 
                 const defaultStaffList = [
@@ -1675,7 +1702,9 @@
                 };
                 const getRequestSymbolStyle = (c) => {
                     if (c === '休') return { backgroundColor: '#d1fae5', color: '#065f46' };
-                    const s = getSymbolObj(c) || requestPresetSymbols.find(p => p.code === c);
+                    const sym = getSymbolObj(c);
+                    if (sym) return getSymbolStyle(c);
+                    const s = requestPresetSymbols.value.find(p => p.code === c);
                     return s ? { backgroundColor: s.bg, color: s.text } : { backgroundColor: '#fef3c7', color: '#92400e' };
                 };
                 const getTeamColor = (t) => teamColors[t] || { dot: '#94a3b8', name: '不明' };
@@ -2071,7 +2100,11 @@
                     }
 
                     if (Array.isArray(data.symbols)) {
-                        const loadedSyms = data.symbols.map(s => ({ page: 0, ...s }));
+                        const loadedSyms = data.symbols.map(s => ({
+                            page: 0,
+                            allowInRequest: defaultRequestCodes.includes(s.code),
+                            ...s
+                        }));
                         const nightSym = loadedSyms.find(s => s.id === 's_night' || s.category === 'night');
                         const postSym = loadedSyms.find(s => s.id === 's_post' || s.category === 'post_night');
                         if (nightSym && postSym && postSym.bg?.toLowerCase() === '#f1f5f9' && postSym.text?.toLowerCase() === '#475569') {
@@ -2080,7 +2113,7 @@
                         }
                         if (!loadedSyms.some(s => s.id === 's_trip' || s.code === '出')) {
                             const trainIdx = loadedSyms.findIndex(s => s.code === '研');
-                            const tripSym = { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0 };
+                            const tripSym = { id: 's_trip', code: '出', name: '出張', bg: '#fce7f3', text: '#9d174d', category: 'training', page: 0, allowInRequest: true };
                             if (trainIdx >= 0) loadedSyms.splice(trainIdx + 1, 0, tripSym);
                             else loadedSyms.push(tripSym);
                         }
@@ -2429,7 +2462,16 @@
                     return dates;
                 };
 
-                const autoGenerateSchedule = () => {
+                const showAutoGenModeModal = ref(false);
+                const openAutoGenModeModal = () => { showAutoGenModeModal.value = true; };
+                const runAutoGenWithMode = (overwrite) => {
+                    showAutoGenModeModal.value = false;
+                    activeTab.value = 'main';
+                    autoGenerateSchedule(overwrite);
+                };
+
+                const autoGenerateSchedule = (overwriteOverride = null) => {
+                    const shouldOverwrite = (typeof overwriteOverride === 'boolean') ? overwriteOverride : !!autoGenConfig.overwriteExisting;
                     const allDays = daysInMonth.value;
                     const ymKey = currentYmKey.value;
                     const ymPrefix = `${ymKey}-`;
@@ -2458,7 +2500,7 @@
                         curDays.forEach(d => {
                             const ds = d.dateStr; const req = requestData[s.id]?.[ds];
                             if (req) { rosterData[s.id][ds] = req === '休' ? (d.isHoliday ? '◎' : '○') : req; lockedCells[s.id][ds] = true; } 
-                            else if (autoGenConfig.overwriteExisting) { delete rosterData[s.id][ds]; } 
+                            else if (shouldOverwrite) { delete rosterData[s.id][ds]; } 
                             else if (rosterData[s.id][ds]) { lockedCells[s.id][ds] = true; }
                         });
                     });
@@ -3274,7 +3316,7 @@
                     if (targetIdx !== curIdx) { const item = staffList.splice(curIdx, 1)[0]; staffList.splice(targetIdx, 0, item); autoSave(); }
                 };
                 
-                const addSymbol = () => { symbols.push({ id: 's_'+Date.now(), code: '新', name: '新規', bg: '#e2e8f0', text: '#1e293b', category: 'day', page: 0 }); autoSave(); };
+                const addSymbol = () => { symbols.push({ id: 's_'+Date.now(), code: '新', name: '新規', bg: '#e2e8f0', text: '#1e293b', category: 'day', page: 0, allowInRequest: false }); autoSave(); };
                 const removeSymbol = (id) => { const i = symbols.findIndex(s => s.id === id); if(i>-1) { symbols.splice(i, 1); autoSave(); } };
                 const moveSymbolUp = (i) => { if(i>0) { const t=symbols[i]; symbols[i]=symbols[i-1]; symbols[i-1]=t; autoSave(); } };
                 const moveSymbolDown = (i) => { if(i<symbols.length-1) { const t=symbols[i]; symbols[i]=symbols[i+1]; symbols[i+1]=t; autoSave(); } };
@@ -3362,9 +3404,9 @@
                 });
 
                 return {
-                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, symbolColorPresets, requestPresetSymbols, staffList, rosterData, requestData, rules, actingLeaderRoleOptions, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
+                    activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, showAutoGenModeModal, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, symbolColorPresets, requestPresetSymbols, staffList, rosterData, requestData, rules, actingLeaderRoleOptions, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, applySymbolColorPreset, toggleActingLeaderRole, isEligibleActingLeader, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, applySymbolColorPreset, toggleActingLeaderRole, isEligibleActingLeader, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, openAutoGenModeModal, runAutoGenWithMode, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
