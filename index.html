@@ -373,6 +373,7 @@
                                                 <span class="absolute bottom-0.5 right-0.5 text-[8px] leading-none font-black" :style="{ color: getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.text }">{{ getSymbolObj(getRosterSymbol(staff.id, d.dateStr)).half.pm.label }}</span>
                                             </template>
                                             <template v-else>{{ getRosterSymbol(staff.id, d.dateStr) }}</template>
+                                            <span v-if="getPublicOffOrderIn4Week(staff.id, d.dateStr)" class="absolute bottom-0 right-0.5 text-[8px] font-black leading-none text-emerald-800/80">{{ getPublicOffOrderIn4Week(staff.id, d.dateStr) }}</span>
                                         </div>
                                         <div v-else-if="getRequestSymbol(staff.id, d.dateStr)" class="w-full h-full rounded border border-dashed border-amber-400 bg-amber-50/70 flex items-center justify-center text-[10px] font-bold text-amber-800 pointer-events-none z-10 relative">{{ getRequestSymbol(staff.id, d.dateStr) }}</div>
                                         <div v-if="getRosterSymbol(staff.id, d.dateStr) && getRequestSymbol(staff.id, d.dateStr)" class="absolute -top-1 -right-1 text-[7px] px-1 rounded-full font-bold shadow-sm z-20 border pointer-events-none" :class="isPartialMatch(staff.id, d.dateStr) ? 'bg-amber-100/95 text-amber-800 border-amber-300' : (isMismatch(staff.id, d.dateStr) ? 'bg-rose-100/95 text-rose-700 border-rose-300' : 'bg-emerald-100/90 text-emerald-700 border-emerald-200')"><span>希:{{ getRequestSymbol(staff.id, d.dateStr) }}</span></div>
@@ -1646,16 +1647,23 @@
                     return '';
                 };
 
+                const parseLocalDate = (dateStr, fallback = '2026-09-01') => {
+                    const src = (dateStr && /^\d{4}-\d{2}-\d{2}$/.test(dateStr)) ? dateStr : fallback;
+                    const [y, m, d] = src.split('-').map(Number);
+                    const dt = new Date(y, m - 1, d);
+                    dt.setHours(0, 0, 0, 0);
+                    return dt;
+                };
+
                 const daysInMonth = computed(() => {
                     const y = currentYear.value, m = currentMonth.value, res = [];
-                    let base = new Date(cycleStartDate.value);
-                    if (isNaN(base.getTime())) base = new Date('2026-09-01');
-                    base.setHours(0,0,0,0);
+                    const base = parseLocalDate(cycleStartDate.value);
                     
                     const pushD = (dt, isCur) => {
+                        dt.setHours(0, 0, 0, 0);
                         const yn = dt.getFullYear(), mn = dt.getMonth() + 1, dn = dt.getDate(), dow = dt.getDay();
                         const h = getJapaneseHoliday(yn, mn, dn, dow);
-                        const diff = Math.floor((dt.getTime() - base.getTime()) / 86400000);
+                        const diff = Math.round((dt.getTime() - base.getTime()) / 86400000);
                         res.push({ 
                             dateStr: `${yn}-${String(mn).padStart(2,'0')}-${String(dn).padStart(2,'0')}`, 
                             monthNum: mn, 
@@ -2447,13 +2455,28 @@
                 const formatDateStr = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 
                 const get4WeekCycleDates = (dateStr) => {
-                    let base = new Date(cycleStartDate.value); if (isNaN(base.getTime())) base = new Date('2026-09-01'); base.setHours(0, 0, 0, 0);
-                    const [y, m, d] = dateStr.split('-').map(Number); const target = new Date(y, m - 1, d); target.setHours(0, 0, 0, 0);
-                    const diffDays = Math.floor((target.getTime() - base.getTime()) / 86400000);
+                    const base = parseLocalDate(cycleStartDate.value);
+                    const target = parseLocalDate(dateStr);
+                    const diffDays = Math.round((target.getTime() - base.getTime()) / 86400000);
                     const cycleIdx = Math.floor(diffDays / 28);
-                    const startDt = new Date(base.getTime() + cycleIdx * 28 * 86400000);
-                    const dates = []; for (let i = 0; i < 28; i++) dates.push(formatDateStr(new Date(startDt.getTime() + i * 86400000)));
+                    const startDt = new Date(base.getFullYear(), base.getMonth(), base.getDate() + cycleIdx * 28);
+                    const dates = [];
+                    for (let i = 0; i < 28; i++) {
+                        dates.push(formatDateStr(new Date(startDt.getFullYear(), startDt.getMonth(), startDt.getDate() + i)));
+                    }
                     return { cycleIdx, dates };
+                };
+                const getPublicOffOrderIn4Week = (staffId, dateStr) => {
+                    if (!isPublicOffShift(rosterData[staffId]?.[dateStr])) return null;
+                    const { dates } = get4WeekCycleDates(dateStr);
+                    let count = 0;
+                    for (const ds of dates) {
+                        if (isPublicOffShift(rosterData[staffId]?.[ds])) {
+                            count++;
+                            if (ds === dateStr) return count <= 8 ? count : null;
+                        }
+                    }
+                    return null;
                 };
                 const getSunToSatWeekDates = (dateStr) => {
                     const [y, m, d] = dateStr.split('-').map(Number); const target = new Date(y, m - 1, d); target.setHours(0, 0, 0, 0);
@@ -3262,14 +3285,19 @@
                     if (strictNgRemaining.length > 0) issues.push(`【絶対禁止NGパターン未解消（希望・固定シフトとの競合など）】\n${strictNgRemaining.join('、')}`);
 
                     const shortOffStaff = [];
-                    const lastDayStr = curDays[curDays.length - 1]?.dateStr;
-                    if (lastDayStr) {
+                    const target4w = autoGenConfig.offDaysPer4Weeks || 8;
+                    const completedCycleEnds = curDays.filter(d => d.is4WeekThick);
+                    completedCycleEnds.forEach(endDay => {
+                        const { dates } = get4WeekCycleDates(endDay.dateStr);
+                        const rangeLabel = `${dates[0].slice(5).replace('-', '/')}〜${dates[27].slice(5).replace('-', '/')}`;
                         activeNursingStaff.forEach(s => {
                             if (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長') return;
-                            const st4w = get4WeekPublicOffStats(s.id, lastDayStr);
-                            if (st4w.remainingNeeded > 0) shortOffStaff.push(`${s.name}(不足${st4w.remainingNeeded}日)`);
+                            const assignedOff = dates.filter(ds => isPublicOffShift(rosterData[s.id]?.[ds])).length;
+                            if (assignedOff < target4w) {
+                                shortOffStaff.push(`${s.name}(${rangeLabel}: ${assignedOff}/${target4w}日)`);
+                            }
                         });
-                    }
+                    });
                     if (shortOffStaff.length > 0) issues.push(`【4週公休の未達】\n${shortOffStaff.join('、')}`);
 
                     autoSave();
@@ -3426,7 +3454,7 @@
                 return {
                     activeTab, isSettingsDropdownOpen, notificationMessage, currentRoomId, currentYear, currentMonth, isRuleCheckActive, isPaintModeEnabled, selectedSymbol, selectedRequestSymbol, cycleStartDate, showFloatingStamp, showAutoGenModeModal, floatingPos, confirmDialog, hoverTooltip, teamColors, symbols, symbolColorPresets, requestPresetSymbols, staffList, rosterData, requestData, rules, actingLeaderRoleOptions, autoGenConfig, learningData, learnedMonthsCount, isCurrentMonthLearned, applyJnaStandardPreset, newNgComboStaffId, newNgComboLevel, newNgComboLength, newNgComboSymbols, newStaffRule, groupOptions,
                     daysInMonth, ruleViolations, violationCount, dailyStaffList, dailyViolationsTotalCount, selectedFiscalYear, selectedFiscalMetric, fiscalMonths, stampPage, maxStampPage, paginatedSymbols, getReqStaff, getConsecutiveHolidaysStats,
-                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, applySymbolColorPreset, toggleActingLeaderRole, isEligibleActingLeader, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, openAutoGenModeModal, runAutoGenWithMode, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
+                    toggleSettingsDropdown, selectTabFromMenu, closeDropdowns, showToast, changeMonth, onRoomChanged, autoSave, resetToDefaultData, exportData, importData, exportStaffCsv, importStaffCsv, exportFiscalSummaryCsv, getTeamColor, getSymbolObj, getSymbolStyle, getRequestSymbolStyle, applySymbolColorPreset, toggleActingLeaderRole, isEligibleActingLeader, getPublicOffOrderIn4Week, isPartialMatch, isMismatch, getComboSymbolName, getNgComboPattern, getNgComboStaffId, getNgComboLevel, setNgComboLevel, getShiftScopeLabel, getStaffNameById, cellClicked, cellDblClicked, requestCellClicked, requestCellDblClicked, startPaint, onCellMouseEnter, stopPaint, selectSymbol, getRosterSymbol, getRequestSymbol, getStaffCategoryCount, getDailyShiftCount, getStaffRequestCount, getStaffMonthCount, getStaffYearTotal, getTargetFiscalYear, getPriorUsedLeaveDays, getStaffLeaveInfo, askClearRoster, askClearRequests, askClearLearningData, executeConfirmAction, syncRequestsToRoster, openAutoGenModeModal, runAutoGenWithMode, autoGenerateSchedule, learnCurrentMonth, removeLearnedMonth, printRoster, startDrag, stopDrag, addNewStaffDirectly, removeStaff, moveStaffUp, moveStaffDown, jumpStaff, addSymbol, removeSymbol, moveSymbolUp, moveSymbolDown, addNgCombo, removeNgCombo, addStaffRule, removeStaffRule, showStaffTooltip, hideStaffTooltip, sortStaffByRole
                 };
             }
         }).mount('#app');
