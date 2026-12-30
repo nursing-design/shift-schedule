@@ -2699,6 +2699,15 @@
                         cost -= Math.min(14, minGap) * 12;
                         cost += getConsecWorkBefore(s.id, allIdx) * 4;
 
+                        if (autoGenConfig.restDaysAfterPostNight >= 1 && allIdx + 2 < allDays.length) {
+                            const restDay = allDays[allIdx + 2];
+                            if (restDay.isCurrentMonth && !restDay.isHoliday && !rosterData[s.id]?.[restDay.dateStr]) {
+                                if (get4WeekPublicOffStats(s.id, restDay.dateStr).remainingNeeded === 0 && !canUseAutoPaidLeave(s)) {
+                                    cost += 130;
+                                }
+                            }
+                        }
+
                         if (useLearn) {
                             const stLearn = lm.staffTotals[s.id];
                             if (autoGenConfig.learnCrossMonthFairness && stLearn && stLearn.months > 0) {
@@ -2928,6 +2937,7 @@
                             const baseMidCandidates = activeNursingStaff.filter(s => {
                                 if (s.canMid === false || rosterData[s.id]?.[ds] || (autoGenConfig.headNurseWeekdayOnly && s.role === '看護師長')) return false;
                                 if (autoGenConfig.enforceForwardRotation && cIdx + 1 < curDays.length && rosterData[s.id]?.[curDays[cIdx + 1].dateStr] === '‥') return false;
+                                if (getConsecWorkBefore(s.id, allIdx) + 1 + getConsecWorkAfter(s.id, allIdx) > rules.maxConsecutiveWorkDays) return false;
                                 const st4w = get4WeekPublicOffStats(s.id, ds);
                                 if (st4w.unassignedCurrentMonthDays <= st4w.remainingNeeded) return false;
                                 return true;
@@ -2939,7 +2949,18 @@
                                 if (midCandidates.length > 0) usedSoftMidNg = true;
                             }
                             if (midCandidates.length === 0) break;
+                            const midRank = (s) => {
+                                if (cIdx + 1 >= curDays.length) return 0;
+                                const nextDayObj = curDays[cIdx + 1];
+                                const nextCode = rosterData[s.id]?.[nextDayObj.dateStr];
+                                if (nextCode === '＜' || isOffShift(nextCode)) return 0;
+                                if (get4WeekPublicOffStats(s.id, nextDayObj.dateStr).remainingNeeded > 0) return 1;
+                                if (canUseAutoPaidLeave(s)) return 2;
+                                return 3;
+                            };
                             midCandidates.sort((a, b) => {
+                                const rankDiff = midRank(a) - midRank(b);
+                                if (rankDiff !== 0) return rankDiff;
                                 const diffMid = getStaffCategoryCount(a.id, 'mid') - getStaffCategoryCount(b.id, 'mid');
                                 if (diffMid !== 0) return diffMid;
                                 return getConsecWorkBefore(a.id, allIdx) - getConsecWorkBefore(b.id, allIdx);
@@ -3123,6 +3144,12 @@
                                 cycleEntries.push({ cycleIdx, dates });
                             }
                         });
+                        cycleEntries.sort((a, b) => {
+                            const aDone = a.dates.some(ds => curDays.some(cd => cd.dateStr === ds && cd.is4WeekThick)) ? 0 : 1;
+                            const bDone = b.dates.some(ds => curDays.some(cd => cd.dateStr === ds && cd.is4WeekThick)) ? 0 : 1;
+                            if (aDone !== bDone) return aDone - bDone;
+                            return a.cycleIdx - b.cycleIdx;
+                        });
                         const getAllIdx = (ds) => allDays.findIndex(x => x.dateStr === ds);
                         const isForwardBad = (staffId, allIdx) => {
                             if (!autoGenConfig.enforceForwardRotation || allIdx <= 0) return false;
@@ -3277,25 +3304,108 @@
                                         continue;
                                     }
 
-                                    // (2) まだ超過かつ年休自動使用が許可されている場合は、ロックなし「○」→「年」
-                                    if (canUseAutoPaidLeave(s)) {
-                                        const paidConvertDay = curCycleDays
-                                            .filter(d => {
-                                                if (lockedCells[s.id][d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '○') return false;
-                                                const idx = getAllIdx(d.dateStr);
-                                                return idx >= 0 && !wouldViolateNgCombo(s.id, { [idx]: '年' }, 'strict');
+                                    // (2) 土日の「○」を公休不足または年休可能な他スタッフの「‥」とスワップ
+                                    let swappedWeekend = false;
+                                    const weOffDays = curCycleDays
+                                        .filter(d => {
+                                            if (!isWeekendOrHoliday(d) || d.isHoliday || lockedCells[s.id][d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '○') return false;
+                                            const idx = getAllIdx(d.dateStr);
+                                            if (idx < 0 || isForwardBad(s.id, idx)) return false;
+                                            if (getConsecWorkBefore(s.id, idx) + 1 + getConsecWorkAfter(s.id, idx) > rules.maxConsecutiveWorkDays) return false;
+                                            if (wouldViolateNgCombo(s.id, { [idx]: '‥' }, 'strict')) return false;
+                                            return true;
+                                        })
+                                        .sort((a, b) => getWeekPublicOffCount(s.id, b.dateStr) - getWeekPublicOffCount(s.id, a.dateStr));
+                                    for (const d of weOffDays) {
+                                        const idx = getAllIdx(d.dateStr);
+                                        const wePartners = activeNursingStaff
+                                            .filter(o => {
+                                                if (o.id === s.id || (autoGenConfig.headNurseWeekdayOnly && o.role === '看護師長')) return false;
+                                                if (lockedCells[o.id][d.dateStr] || rosterData[o.id]?.[d.dateStr] !== '‥') return false;
+                                                if (!(hasDayLeader(d, o.id) || s.role === '看護師長' || isEligibleActingLeader(s, true))) return false;
+                                                const oOff = pickOffCode(o, d, false);
+                                                if (!oOff) return false;
+                                                if (wouldViolateNgCombo(o.id, { [idx]: oOff }, 'strict')) return false;
+                                                return true;
                                             })
+                                            .map(o => ({
+                                                o,
+                                                oOff: pickOffCode(o, d, false),
+                                                remNeeded: get4WeekPublicOffStats(o.id, d.dateStr).remainingNeeded
+                                            }))
                                             .sort((a, b) => {
-                                                const wa = getWeekPublicOffCount(s.id, a.dateStr);
-                                                const wb = getWeekPublicOffCount(s.id, b.dateStr);
-                                                const rankW = (w) => w > 3 ? 0 : (w === 3 ? 1 : 2);
-                                                return rankW(wa) - rankW(wb);
-                                            })[0];
+                                                const aRem = a.remNeeded > 0 ? 0 : 1;
+                                                const bRem = b.remNeeded > 0 ? 0 : 1;
+                                                if (aRem !== bRem) return aRem - bRem;
+                                                const aPaid = a.oOff === '年' ? 0 : 1;
+                                                const bPaid = b.oOff === '年' ? 0 : 1;
+                                                return aPaid - bPaid;
+                                            });
+                                        if (wePartners.length > 0) {
+                                            setShiftInCurrentMonth(s.id, d.dateStr, '‥');
+                                            setShiftInCurrentMonth(wePartners[0].o.id, d.dateStr, wePartners[0].oOff);
+                                            exc--;
+                                            anyChanged = true;
+                                            swappedWeekend = true;
+                                            break;
+                                        }
+                                    }
+                                    if (swappedWeekend) continue;
+
+                                    // (3) まだ超過かつ年休自動使用が許可されている場合は、ロックなし「○」→「年」（土日優先）
+                                    const findPaidConvertDay = () => curCycleDays
+                                        .filter(d => {
+                                            if (lockedCells[s.id][d.dateStr] || rosterData[s.id]?.[d.dateStr] !== '○') return false;
+                                            const idx = getAllIdx(d.dateStr);
+                                            return idx >= 0 && !wouldViolateNgCombo(s.id, { [idx]: '年' }, 'strict');
+                                        })
+                                        .sort((a, b) => {
+                                            const wa = getWeekPublicOffCount(s.id, a.dateStr);
+                                            const wb = getWeekPublicOffCount(s.id, b.dateStr);
+                                            const rankW = (w) => w > 3 ? 0 : (w === 3 ? 1 : 2);
+                                            if (rankW(wa) !== rankW(wb)) return rankW(wa) - rankW(wb);
+                                            const aWe = isWeekendOrHoliday(a) ? 0 : 1;
+                                            const bWe = isWeekendOrHoliday(b) ? 0 : 1;
+                                            return aWe - bWe;
+                                        })[0];
+
+                                    if (canUseAutoPaidLeave(s)) {
+                                        const paidConvertDay = findPaidConvertDay();
                                         if (paidConvertDay) {
                                             setShiftInCurrentMonth(s.id, paidConvertDay.dateStr, '年');
                                             exc--;
                                             anyChanged = true;
                                             continue;
+                                        }
+                                    }
+
+                                    // (4) 完全な4週サイクルで月間年休上限に達している場合、不完全サイクル側の自動「年」を回収して充当
+                                    if (stats.knownDays >= 28 && allowedAutoPaid > 0 && getAutoPaidUsedInMonth(s.id) >= allowedAutoPaid) {
+                                        const paidConvertDay = findPaidConvertDay();
+                                        if (paidConvertDay) {
+                                            let reclaimed = false;
+                                            for (const od of curDays) {
+                                                if (dates.includes(od.dateStr) || lockedCells[s.id][od.dateStr] || rosterData[s.id]?.[od.dateStr] !== '年') continue;
+                                                const oStats = get4WeekPublicOffStats(s.id, od.dateStr);
+                                                if (oStats.knownDays >= 28) continue;
+                                                const oIdx = getAllIdx(od.dateStr);
+                                                if (oIdx < 0) continue;
+                                                let rep = null;
+                                                if (!isWeekendOrHoliday(od) && !isForwardBad(s.id, oIdx) && (getConsecWorkBefore(s.id, oIdx) + 1 + getConsecWorkAfter(s.id, oIdx) <= rules.maxConsecutiveWorkDays) && oStats.remainingNeeded === 0 && !wouldViolateNgCombo(s.id, { [oIdx]: '‥' }, 'strict')) {
+                                                    rep = '‥';
+                                                } else if (!od.isHoliday && !wouldViolateNgCombo(s.id, { [oIdx]: '○' }, 'strict')) {
+                                                    rep = '○';
+                                                }
+                                                if (rep) {
+                                                    setShiftInCurrentMonth(s.id, od.dateStr, rep);
+                                                    setShiftInCurrentMonth(s.id, paidConvertDay.dateStr, '年');
+                                                    exc--;
+                                                    anyChanged = true;
+                                                    reclaimed = true;
+                                                    break;
+                                                }
+                                            }
+                                            if (reclaimed) continue;
                                         }
                                     }
                                     break;
